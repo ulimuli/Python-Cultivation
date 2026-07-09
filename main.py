@@ -7,6 +7,9 @@ from Map import Map
 from Inventory_System import Inv_system
 from location import Loc_sys
 from Time import Timming
+from start import Starting
+from mao_generator import Map_generator
+
 #Inv_system.count_item(Inv_system(self.root,self.Items,self.coins), name="Bread", amount=-10)
 class Game():
     def __init__(self):
@@ -104,6 +107,9 @@ class Game():
         self.coins = int(10)
         self.loc_nr = 0
 
+        self.start_up = 1
+
+        self.completed_activity = []
 
 
     def del_butn(self):
@@ -124,7 +130,7 @@ class Game():
         self.inp.delete(0, tk.END)
         if self.pr == 0:
             self.pr += 1
-            game.start()
+            game.gmae_start()
 
     def combat(self):
         lwp = self.cp - 50
@@ -213,111 +219,128 @@ class Game():
                 pass
         self.output.yview(tk.END)
 
-    def window(self):
+    def start(self):
+        if self.start_up == 1:
+
+            self.start_up = 0
+            self.starting = Starting(self.root)
+            self.starting.starting_screen()
+
+
+
+
+    def window(self,):
         game.del_butn()
         self.root = tk.Tk()
         self.root.geometry("700x600")
         self.root.title("Python-Cultivation")
         self.root.resizable(False, False)
+        self.root.attributes("-fullscreen", True)
+
+        #self.start()
+
+        x = 900
+        y = 500
+
         self.cp = self.rea * 100
 
         self.output = tk.Text(self.root, height=14, width=79, highlightthickness=0)
         self.output.place(x=0, y=0)
 
-        self.map = tk.Text(self.root, height=18, width=79, highlightthickness=0)
+        self.map = tk.Text(self.root, height=55, width=200, highlightthickness=0)
         self.map.place(x=0, y=200)
 
-        self.inp = tk.Entry(self.root, width=61)
-        self.inp.place(x=0, y=460)
+        #self.inp = tk.Entry(self.root, width=61)
+        #self.inp.place(x=0, y=460)
 
         self.but1 = tk.Button(self.root, height=2, width=4, text="Location", command=lambda: game.loc())
-        self.but1.place(x=559, y=0)
+        self.but1.place(x=x + 559, y=0)
 
         self.but2 = tk.Button(self.root, height=2, width=4, text="Sect", command=lambda: game.sects(0))
-        self.but2.place(x=629, y=0)
+        self.but2.place(x=x + 629, y=0)
 
         self.but3 = tk.Button(self.root, height=2, width=4, text="Fight", command=game.combat)
-        self.but3.place(x=559, y=40)
+        self.but3.place(x=x + 559, y=40)
 
         self.but4 = tk.Button(self.root, height=2, width=4, text="Time", command=lambda: game.time_manager())
-        self.but4.place(x=629, y=40)
+        self.but4.place(x=x + 629, y=40)
 
-        self.but5 = tk.Button(self.root, height=2, width=4, text="Inventory",command=lambda: game.inventory())
-        self.but5.place(x=559, y=80)
+        self.but5 = tk.Button(self.root, height=2, width=4, text="Inventory", command=lambda: game.inventory())
+        self.but5.place(x=x + 559, y=80)
 
         self.but6 = tk.Button(self.root, height=2, width=4, text="Ascension", command=game.realms)
-        self.but6.place(x=629, y=80)
+        self.but6.place(x=x + 629, y=80)
 
-        #self.but7 = tk.Button(self.root,height=2,width=4,text="Yes",command=game.yes)
-        #self.but7.place(x=559,y=340)
+        # self.but7 = tk.Button(self.root, height=2, width=4, text="Yes", command=game.yes)
+        # self.but7.place(x=x+559, y=340)
 
-        #self.but8 = tk.Button(self.root,height=2,width=4,text="No",command=game.no)
-        #self.but8.place(x=629,y=340)
+        # self.but8 = tk.Button(self.root, height=2, width=4, text="No", command=game.no)
+        # self.but8.place(x=x+629, y=340)
 
-        self.but9 = tk.Button(self.root, height=2, width=8, text="Enter", command=game.uin)
-        self.but9.place(x=559, y=450)
+        #self.but9 = tk.Button(self.root, height=2, width=8, text="Enter", command=game.uin)
+        #self.but9.place(x=x + 559, y=450)
 
         self.buttime1 = tk.Button(self.root, height=2, width=5, text="1 Second", command=lambda: game.dtime(1))
-        self.buttime1.place(x=30, y=490)
+        self.buttime1.place(x=30, y=y + 490)
 
         self.buttime2 = tk.Button(self.root, height=2, width=5, text="5 Seconds", command=lambda: game.dtime(5))
-        self.buttime2.place(x=110, y=490)
+        self.buttime2.place(x=110, y=y + 490)
 
         self.buttime3 = tk.Button(self.root, height=2, width=5, text="30 Seconds", command=lambda: game.dtime(30))
-        self.buttime3.place(x=190, y=490)
+        self.buttime3.place(x=190, y=y + 490)
 
         self.buttime4 = tk.Button(self.root, height=2, width=5, text="1 Minute", command=lambda: game.dtime(60))
-        self.buttime4.place(x=270, y=490)
+        self.buttime4.place(x=270, y=y + 490)
 
-        self.buttime5 = tk.Button(self.root, height=2, width=5, text="5 Minutes", command=lambda: game.dtime(60*5))
-        self.buttime5.place(x=350, y=490)
+        self.buttime5 = tk.Button(self.root, height=2, width=5, text="5 Minutes", command=lambda: game.dtime(60 * 5))
+        self.buttime5.place(x=350, y=y + 490)
 
-        self.buttime6 = tk.Button(self.root, height=2, width=5, text="30 Minutes", command=lambda: game.dtime(60*30))
-        self.buttime6.place(x=430, y=490)
+        self.buttime6 = tk.Button(self.root, height=2, width=5, text="30 Minutes", command=lambda: game.dtime(60 * 30))
+        self.buttime6.place(x=430, y=y + 490)
 
-        self.buttime7 = tk.Button(self.root, height=2, width=5, text="1 Hour", command=lambda: game.dtime(60*60))
-        self.buttime7.place(x=510, y=490)
+        self.buttime7 = tk.Button(self.root, height=2, width=5, text="1 Hour", command=lambda: game.dtime(60 * 60))
+        self.buttime7.place(x=510, y=y + 490)
 
-        self.buttime8 = tk.Button(self.root, height=2, width=5, text="5 Hours", command=lambda: game.dtime(60*60*5))
-        self.buttime8.place(x=590, y=490)
+        self.buttime8 = tk.Button(self.root, height=2, width=5, text="5 Hours", command=lambda: game.dtime(60 * 60 * 5))
+        self.buttime8.place(x=590, y=y + 490)
 
         self.buttime9 = tk.Button(self.root, height=2, width=5, text="1 day", command=lambda: game.time(1))
-        self.buttime9.place(x=70, y=540)
+        self.buttime9.place(x=670, y=y + 490)
 
         self.buttime10 = tk.Button(self.root, height=2, width=5, text="5 days", command=lambda: game.time(5))
-        self.buttime10.place(x=150, y=540)
+        self.buttime10.place(x=750, y=y + 490)
 
         self.buttime11 = tk.Button(self.root, height=2, width=5, text="1 Month", command=lambda: game.time(30))
-        self.buttime11.place(x=230, y=540)
+        self.buttime11.place(x=830, y=y + 490)
 
         self.buttime12 = tk.Button(self.root, height=2, width=5, text="6 Months", command=lambda: game.time(30 * 6))
-        self.buttime12.place(x=310, y=540)
+        self.buttime12.place(x=910, y=y + 490)
 
         self.buttime13 = tk.Button(self.root, height=2, width=5, text="1 Year", command=lambda: game.time(30 * 12))
-        self.buttime13.place(x=390, y=540)
+        self.buttime13.place(x=990, y=y + 490)
 
         self.buttime14 = tk.Button(self.root, height=2, width=5, text="10 Years",
                                    command=lambda: game.time(30 * 12 * 10))
-        self.buttime14.place(x=470, y=540)
+        self.buttime14.place(x=1070, y=y + 490)
 
         self.buttime15 = tk.Button(self.root, height=2, width=5, text="50 Years",
-                                   command=lambda: game.time(30 * 12 * 50))
-        self.buttime15.place(x=550, y=540)
+                                   command=lambda: game.time(30 * 12 * 5000))
+        self.buttime15.place(x=1150, y=y + 490)
 
         self.cpl = tk.Label(self.root, height=2, width=15, text=f"Combat Power:\n {self.cp}")
-        self.cpl.place(x=559, y=120)
+        self.cpl.place(x=x + 559, y=120)
 
         self.drc = tk.Label(self.root, height=2, width=15, text=f"{self.rsn} level of \n{self.step} realm")
-        self.drc.place(x=559, y=160)
+        self.drc.place(x=x + 559, y=160)
 
         self.kph = tk.Label(self.root, height=2, width=15, text=f"Cultivation Xp: \n{self.cue:.0f}")
-        self.kph.place(x=559, y=205)
+        self.kph.place(x=x + 559, y=205)
 
         self.xpn = tk.Label(self.root, height=2, width=15, text=f"XP for next level:\n {self.acr}")
-        self.xpn.place(x=559, y=250)
+        self.xpn.place(x=x + 559, y=250)
 
         self.date = tk.Label(self.root, height=2, width=15, text=f"{self.day}.{self.month}.{self.year} ")
-        self.date.place(x=559, y=290)
+        self.date.place(x=x + 559, y=290)
 
         #location code
 
@@ -339,13 +362,14 @@ class Game():
         self.output.delete("1.0", "end")
 
         self.output.insert(tk.END, "Welcome to Python-Cultivation!\n")
-        #self.output.insert(tk.END, "\n")
+        self.output.insert(tk.END, "\n")
+        self.output.insert(tk.END, f"You are currently in {self.place} you can visit the local Collection\n")
         #self.output.insert(tk.END, "You open your eyes to a world with vast towering mountains,"
                                    #" their peaks covered in mist, stretch endlessly into the heavens."
                                    #" The air is filled with Qi, an unseen force that allows you to cultivate.\n")
         self.output.insert(tk.END, "\n")
         #I think the welcome text does not fit anymore as there are currently not really mountains in the game yet
-        self.output.insert(tk.END, "What is your name in this vast world\n")
+        #self.output.insert(tk.END, "What is your name in this vast world\n")
 
         self.inv = Inv_system()
 
@@ -360,7 +384,7 @@ class Game():
     def no(self):
         self.output.insert(tk.END, "No\n")
 
-    def start(self):
+    def gmae_start(self):
 
         self.nm = self.uip
         self.uip = None
@@ -703,8 +727,11 @@ class Game():
 
         # --- Ensure we have a persistent map for the player ---
         if not hasattr(self, "current_map") or getattr(self, "current_map") is None:
+            if start_call == 1:
+                Map_generator(1,1,1,1,1,1).generate()
+
             self.current_map = Map()
-            self.current_map.load_map()
+            self.current_map.load_map(filename="generated_map.txt")
             self.cur_loc = self.current_map.find_player()
 
 
@@ -1068,20 +1095,24 @@ class Game():
 
         self.output.yview(tk.END)
 
+    def event_handler(self):
+        pass
+
     def time(self, days=None):
-        self.day,self.month,self.year,self.cue,nhf = Timming.time(Timming(self.dct,self.bls,self.cue,self.second,self.minute,self.hour,self.day,self.month,self.year),days)
+        self.day,self.month,self.year,self.cue,nhf,self.completed_activity = Timming.time(Timming(self.dct,self.bls,self.cue,self.second,self.minute,self.hour,self.day,self.month,self.year,self.hours),days)
         self.date.config(text=f"{self.day}.{self.month}.{self.year} ")
         self.output.yview(tk.END)
         self.kph.config(text=f"Cultivation Xp: \n{self.cue:.0f}")
         if nhf is True:
             self.output.insert(tk.END, f"To Cultivate you first need to decide how long you want to cultivate\n")
         self.loc_sys.time_update(self.second,self.minute,self.hour, self.day, self.month, self.year,days*24*60*60)
+        print(f"cheese{self.completed_activity}")
     def dtime(self,seconds):
-        self.second,self.minute,self.hour, self.day, self.month, self.year = Timming.dtime(Timming(self.dct, self.bls, self.cue, self.second, self.minute, self.hour, self.day, self.month, self.year),seconds)
+        self.second,self.minute,self.hour, self.day, self.month, self.year,self.completed_activity = Timming.dtime(Timming(self.dct, self.bls, self.cue, self.second, self.minute, self.hour, self.day, self.month, self.year,self.hours),seconds)
         print(f"{self.second,self.minute,self.hour}")
         self.date.config(text=f"{self.day}.{self.month}.{self.year} ")
         self.loc_sys.time_update(self.second,self.minute,self.hour, self.day, self.month, self.year,seconds)
-
+        print(f"cheese{self.completed_activity}")
     def time_manager(self):  # for time managment system #no idea how i will get this to work
         self.time_manager_overlay = tk.Toplevel(self.root)
         self.time_manager_overlay.transient(self.root)  # associate with root
@@ -1135,6 +1166,7 @@ class Game():
             self.time_manager_overlay.grab_release()
             self.time_manager_overlay.destroy()
             self.root.focus_set()
+        Timming.get_time_plan(Timming(self.dct, self.bls, self.cue, self.second, self.minute, self.hour, self.day, self.month, self.year,self.hours),self.hours)
         self.output.yview(tk.END)
 
 

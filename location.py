@@ -1,5 +1,8 @@
 #alr so trade with local tribes clans and such, gathering of local resources, work system, maybe a clan sect system thingy
+
+#create a mini map in the middle to show this tile (show the resource points the clanns and shit)
 import copy
+from Map import Map
 import random
 import tkinter as tk
 from tkinter import ttk
@@ -152,6 +155,7 @@ class Loc_sys:
             {"name": "Market Place","call": self.create_marketplace},
             {"name": "Local Inn","call": self.local_inn},
             {"name": "Workplace","call": self.workplace},
+            {"name": "Info","call": self.info}
         ]
 
         self.Inv_Groups = [
@@ -226,9 +230,17 @@ class Loc_sys:
         self.acf = ttk.LabelFrame(self.canvas, width=420, height=270, )  # activity frame
         self.acf.place(x=250, y=48)
 
+
+        found = False
         for v in self.locations:
             if v["name"] == self.cur_plc:
                 v["call"]()
+                found = True
+                break
+
+        if not found:
+            self.loc_map()
+            print("fuck")
 
     def time_update(self, nsec=0, nmin=0, nhour=0, nday=0, nmonth=0, nyear=0, pt=0):
 
@@ -276,6 +288,7 @@ class Loc_sys:
 
                     self.place = self.cur_col
                     self.location.config(text=f"Location: {self.place}")
+                    self.info()
                 self.logger.insert(tk.END, f"You arrived\n")
                 self.ttt = 0
                 self.trv_r_time = 0
@@ -333,7 +346,8 @@ class Loc_sys:
         col = {
                 "name": c["name"],
                 "Population": random.randint(50000,200000),
-                "Traits": random.sample(self.collection_traits, traits)
+                "Traits": random.sample(self.collection_traits, traits),
+                "Coins": random.randint(2500,5000) #not yet in use
         }
         return col
 
@@ -357,6 +371,43 @@ class Loc_sys:
         self.loc_locations = list()
         for loc in self.locations:
             self.loc_locations.append(loc["name"])
+
+    def loc_map(self):
+
+        self.acf.destroy()
+        self.acf = ttk.LabelFrame(self.canvas, width=420, height=270, )  # activity frame
+        self.acf.place(x=250, y=48)
+
+        lmap = tk.Text(self.acf,height=18, width=79, highlightthickness=0)
+        lmap.place(x=0, y=0)
+
+
+        for i in range(1, 5):
+            if not hasattr(self, f"bt{i}"):
+                setattr(self, f"bt{i}", 0)
+            if not hasattr(self, f"butt{i}"):
+                setattr(self, f"butt{i}", None)
+
+        # --- Ensure we have a persistent map for the player ---
+        if not hasattr(self, "current_map") or getattr(self, "current_map") is None:
+            self.current_map = Map()
+            self.current_map.load_map()
+            self.cur_loc = self.current_map.find_player()
+            print("Loaded Map")
+
+        for line in self.current_map.display_map():
+            for ch in line:
+                if ch == "0":
+                    lmap.insert(tk.END, ch, "zero")
+                elif ch == "1":
+                    lmap.insert(tk.END, ch, "one")
+                elif ch == "2":
+                    lmap.insert(tk.END, ch, "two")
+                elif ch == "3":
+                    lmap.insert(tk.END, ch, "three")
+                else:
+                    lmap.insert(tk.END, ch)
+            lmap.insert(tk.END, "\n")
 
     def create_marketplace(self):
 
@@ -526,7 +577,24 @@ class Loc_sys:
         except:
             pass
 
-
+    def info(self):
+        y = 70
+        self.acf.destroy()
+        self.acf = ttk.LabelFrame(self.canvas, width=420, height=270, )  # activity frame
+        self.acf.place(x=250, y=48)
+        ttk.Label(self.acf, text=f"General Info about: {self.cur_col}").place(x=10, y=10)
+        pop = 0
+        for col in self.tiles_col[self.place_coord]:
+            if col["name"] == self.cur_col:
+                pop = col["Population"]
+                name = col["name"]
+                traits = col["Traits"]
+            else: pass
+        ttk.Label(self.acf, text=f"Population {pop}").place(x=30, y=30)
+        ttk.Label(self.acf, text=f"Traits: ").place(x=30, y=50)
+        for trait in traits:
+            ttk.Label(self.acf, text=f"- {trait}").place(x=40, y=y)
+            y += 20
     def count_item(self, amount=0, g=False,): #g = get/buy
         curItem = self.trade_tree.focus()
         name = self.trade_tree.item(curItem)["text"]

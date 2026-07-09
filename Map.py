@@ -21,7 +21,7 @@ class Map:
         for r, line in enumerate(lines):
             row = []
             for c, ch in enumerate(line):
-                if ch == '*':
+                if ch == '9':
                     # store underlying terrain as '0' by default,
                     # and record player position
                     row.append('0')
