@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+generated_map.txt
+Main_Map_out.txt
+saves/
+.runtime/
+*.pyd
+native_build/
+performance_results/redesign_baseline_engine/
+performance_results/*_engine/

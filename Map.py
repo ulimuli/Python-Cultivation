@@ -1,18 +1,18 @@
-# 0 plains
-# 1 forrest
-# 2 city
-# 3 high mountains
-# 4 event place
+from pathlib import Path
+
+# Numeric terrain, d/s/o/a biomes and C/N/S/E/W regional walls.
+# Terrain changes travel speed; the outer border is outside the playable world.
+from geography import TRAVEL_HOURS
 
 
 class Map:
     def __init__(self):
         self.terrain = []
         self.player_pos = None
-        self.impassable = {'3'}
+        self.impassable = set()
 
     def load_map(self, filename="Main_Map.txt"):
-        with open(filename, "r", encoding="utf-8") as f:
+        with open(Path(__file__).parent / filename, "r", encoding="utf-8") as f:
             lines = [ln.rstrip("\n") for ln in f.readlines()]
 
         self.terrain = []
@@ -21,38 +21,36 @@ class Map:
         for r, line in enumerate(lines):
             row = []
             for c, ch in enumerate(line):
-                if ch == '9':
+                if ch in {'9', '*'}:
                     # store underlying terrain as '0' by default,
                     # and record player position
                     row.append('0')
                     self.player_pos = (r, c)
                 else:
-                    row.append(ch)
+                    # Historic passages become ordinary mountain/water tiles.
+                    row.append({'7': '3', '8': '5'}.get(ch, ch))
             self.terrain.append(row)
+        if not self.terrain or not self.terrain[0] or any(len(row) != len(self.terrain[0]) for row in self.terrain):
+            raise ValueError("Map must be a nonempty rectangle.")
+        if self.player_pos is None:
+            raise ValueError("Map must contain a player marker (9 or *).")
         return self.terrain
 
     def get_player_terrain(self):
-        """Return the terrain char (e.g. '0'..'4') under the player or None."""
+        """Return the numeric/letter terrain character under the player."""
         if self.player_pos is None:
             return 0
         r, c = self.player_pos
         return self.terrain[r][c]
 
-    def make_grid(self):
-        """Return a copy of the terrain grid (2D list of chars)."""
-        return [row[:] for row in self.terrain]
-
-    def find_player(self):
-        print(self.player_pos)
-        return self.player_pos
 
     def can_move_to(self, r, c):
-        """Return True if within bounds and not impassable."""
-        if r < 0 or r >= len(self.terrain):
+        """Allow all recognized terrain inside the world's outer border."""
+        if r <= 0 or r >= len(self.terrain)-1:
             return False
-        if c < 0 or c >= len(self.terrain[0]):
+        if c <= 0 or c >= len(self.terrain[r])-1:
             return False
-        return self.terrain[r][c] not in self.impassable
+        return self.terrain[r][c] in TRAVEL_HOURS
 
     def move_player(self, direction):
         """
@@ -83,7 +81,7 @@ class Map:
         self.player_pos = (nr, nc)
         return True
 
-    def display_map(self):
+    def display_map(self, bounds=None):
         """
         Return a list of strings representing the map with the player placed as '9'.
         Does NOT modify the underlying terrain.
@@ -91,12 +89,19 @@ class Map:
         if not self.terrain:
             return []
 
+        if bounds is None and getattr(self.terrain,'is_chunked',False):
+            from map_viewport import MapViewport
+            view = MapViewport(self.terrain.width,self.terrain.height)
+            view.center(self.player_pos)
+            bounds = view.bounds
+        top,left,bottom,right = bounds or (0,0,len(self.terrain),len(self.terrain[0]))
+
         out = []
-        for r, row in enumerate(self.terrain):
-            chars = row[:]  # copy
-            if self.player_pos and self.player_pos[0] == r:
+        for r in range(top,bottom):
+            chars = self.terrain[r][left:right]
+            if self.player_pos and self.player_pos[0] == r and left <= self.player_pos[1] < right:
                 # insert '*' at player column
-                pc = self.player_pos[1]
+                pc = self.player_pos[1]-left
                 chars[pc] = '*'
             out.append(''.join(chars))
         return out
@@ -106,9 +111,3 @@ class Map:
         with open(filename, "w", encoding="utf-8") as f:
             for line in self.display_map():
                 f.write(line + "\n")
-
-
-mas = Map()
-mas.load_map()
-mas.find_player()
-print(mas.get_player_terrain())
