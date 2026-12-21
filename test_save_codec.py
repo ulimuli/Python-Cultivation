@@ -5,7 +5,7 @@ import json
 import unittest
 from unittest.mock import Mock,patch
 
-from save_codec import (compact_chunks,decode_disk,SaveCodecError,FORMAT_MARKER,
+from save_codec import (compact_chunks,decode_disk,SaveCodecError,FORMAT_MARKER,CODEC_VERSION,
                         MAX_ROWS)
 from saves import capture,validate
 from world_loading import build_new_game
@@ -58,7 +58,7 @@ class SaveCodecTests(unittest.TestCase):
 
     def test_marker_and_symbols_are_strict(self):
         for change in (lambda d:d.update({FORMAT_MARKER:True}),
-                       lambda d:d.update({FORMAT_MARKER:2}),
+                       lambda d:d.update({FORMAT_MARKER:CODEC_VERSION+1}),
                        lambda d:d.update(extra='ignored'),
                        lambda d:d.pop('state'),
                        lambda d:d['symbols'].append(d['symbols'][0]),
@@ -71,7 +71,7 @@ class SaveCodecTests(unittest.TestCase):
 
     def test_malformed_cohort_and_gu_rows_cannot_drop_or_change_fields(self):
         for ledger,index,value in (('cohorts',1,True),('cohorts',3,-1),
-                ('cohorts',3,True),('cohorts',5,4),('cohorts',6,1000),
+                ('cohorts',3,True),('cohorts',5,6),('cohorts',6,1000),
                 ('bands',2,3),('bands',5,0),('bands',9,0),('bands',8,-1)):
             with self.subTest(ledger=ledger,index=index,value=value):
                 disk = self.disk(); entry = disk['state']['tribes'][0]['entries'][0]

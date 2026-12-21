@@ -34,7 +34,7 @@ MASTER = index([
  ('progress','Wall progress','points','Nurture and refinement of the aperture','At the existing cultivation threshold a breakthrough can be attempted, subject to aptitude and the mortal cap.'),
  ('strength','Body development','0–100','Permanent training, including completed boar treatments','Each point adds 0.5 to base Attack. Already acquired strength survives selling the worm.'),
  ('health','Health','0–100','Wounds, healing and rest','At zero the encounter resolves according to its stakes. Outside combat recover one point per 30 minutes.'),
- ('essence','Ordinary essence','sea points','Rest, cultivation and paid actions','Ordinary plus enriched volume cannot exceed aptitude. Spent after enriched essence.'),
+ ('essence','Ordinary essence','sea points','Rest, cultivation and paid actions','All reserves share the aptitude limit. Gu spend old reserves first, then refined and current essence.'),
  ('enriched','Enriched essence','sea points','Eligible essence conversion','One point occupies one unit of sea volume and pays two ordinary points. No extra attack multiplier.'),
  ('strain_until','Aperture strain','game seconds','Vital Gu backlash','Gu cannot activate until this timestamp. It does not erase permanent body changes.'),
  ('attack','Attack','points','20 + 0.5 × body development + active offensive Gu','One value for all sources. Only attacks that reach the target count. A linked bonus scales its matching Gu contribution only.'),
@@ -49,7 +49,7 @@ MASTER = index([
 ])
 
 DERIVED = index([
- ('energy','Usable essence','ordinary equivalents','Ordinary + 2 × enriched','Spending budget only. Do not store or add this to the sea.'),
+ ('energy','Usable essence','ordinary equivalents','Current + 2 × refined + weaker reserves scaled by quality','Spending budget only. Do not store or add this to the sea.'),
  ('recovery','Essence recovery','sea points/hour','Floor of aptitude / 10 after awakening','Fills free sea volume while resting. No recovery in the round estimate.'),
  ('load','Mental load','control points','Sum of active worm loads','Reject a selection above capacity. No penalty for ownership.'),
  ('reach','Reach','meters','Longest available offensive source or 1 m for melee','Maximum possible distance. Hover or change distance to see which sources reach.'),
@@ -72,7 +72,7 @@ WORM = index([
  ('range_m','Range','meters','Offensive ability','An attack contributes and spends essence only within this distance. Other effects grant no attack range.'),
  ('capacity_bonus','Focus bonus','control points','One active Wisdom-path Gu','Must fit within base capacity. Its own load still counts. Lost on deactivation, starvation or loss of upkeep.'),
  ('load','Control load','points','Ability profile','Count once while active. No load for a worm used only outside combat.'),
- ('cost','Activation cost','base sea points','Catalogue use.essence','Divide by 2 per Master stage and 4 per positive rank gap, minimum 0.05 for a paid activation.'),
+ ('cost','Activation cost','base sea points','Catalogue use.essence','At the Gu rank’s initial stage use base cost. Divide by 2 for each minor advance and 3 for each major advance.'),
  ('maintenance','Maintenance','base points/round','Sustained ability','Same discounts as activation. Paid each round including the first. Zero stays zero.'),
  ('refinement','Refinement','0–100%','Refining and interrupted progress','Only a fully refined worm is usable. Ownership alone grants nothing.'),
  ('practice','Practice','0–100','Repeated practice','Records familiarity. Reserved for future proficiency rules, no automatic bonus.'),
@@ -90,8 +90,8 @@ WORM = index([
  ('price','Base price','stones','Catalogue market rules','Starting value before local pricing. Never used in combat calculations.'),
  ('vital','Vital binding','yes/no','Master vital UID','Loss causes aperture backlash. No implicit stat bonus.'),
 ])
-CAPACITY = ((20,25,30,35),(45,52,59,65),(80,90,100,110),
-            (135,148,161,175),(210,227,244,260))
+from cultivation import realm
+CAPACITY = tuple(tuple(realm(r*4+s+1).control for s in range(4)) for r in range(5))
 LIMITS = MappingProxyType(dict(attack=(0,None), defense=(0,None), accuracy=(0,150),
                               evasion=(0,90), tempo=(.25,3), speed=(0,40),
                               detection=(0,None), concealment=(0,None)))

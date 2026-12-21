@@ -179,6 +179,8 @@ class VillagePopulation:
         self.next_id = 0
         self.cohorts = []
         self.named = {}
+        self.cultivators = {}
+        self.recovery = {}
         self.birth_carry = dict.fromkeys(STATUSES, 0)
         self.promotion_carry = {'1': 0, '2': 0}
         self.worker_cursor = dict.fromkeys(STATUSES, 0)
@@ -195,7 +197,13 @@ class VillagePopulation:
         leaders = min(total, len(identity['members']))
         for i, member in enumerate(identity['members'][:leaders]):
             serial = self.next_id
-            self._append(1, day - (40 + i * 3) * YEAR, 'Clansman', member['role'], BY_ROLE[member['role']].rank)
+            rank = BY_ROLE[member['role']].rank
+            age = 40+i*3
+            if rank == 3 and total >= 3000:
+                roll = stable_number(f'{seed}/elder/{i}') % 10000
+                rank = 5 if roll < 30 else 4 if roll < 850 else rank
+                age += {3:0,4:15,5:32}[rank]
+            self._append(1, day - age * YEAR, 'Clansman', member['role'], rank)
             self.named[str(serial)] = member['name']
         ages = allocate(total - leaders, [14 if age < ADULT else 10 if age < 55 else 5 for age in range(80)])
         for age, count in enumerate(ages):
@@ -310,7 +318,7 @@ class VillagePopulation:
         self._demographic_jobs, self._demographic_ranks = jobs, ranks
         self._demographic_statuses, self._jobs_by_rank = statuses, by_rank
         self._rank_jobs = {}
-        for minimum in range(4):
+        for minimum in range(6):
             combined = Counter()
             for rank, ranked in by_rank.items():
                 if rank >= minimum:
@@ -470,7 +478,7 @@ class VillagePopulation:
         job = old.job if job is None else job
         status = old.status if status is None else status
         rank = old.rank if rank is None else rank
-        if job not in JOBS or status not in STATUSES or type(rank) is not int or not 0 <= rank <= 3:
+        if job not in JOBS or status not in STATUSES or type(rank) is not int or not 0 <= rank <= 5:
             raise ValueError('Invalid resident change.')
         if person['age'] < ADULT and (job != 'Child' or rank):
             raise ValueError('Children remain dependents.')
@@ -484,6 +492,9 @@ class VillagePopulation:
             return
         if status != old.status:
             self.named[str(serial)] = person['name']
+        if rank != old.rank:
+            self.cultivators.pop(str(serial),None)
+            self.recovery.pop(serial,None)
         self.cohorts.remove(old)
         self._append(serial - old.first, old.born, old.status, old.job, old.rank, old.first)
         self._append(1, old.born, status, job, rank, serial)
@@ -554,6 +565,9 @@ class VillagePopulation:
         self.last_year = dict(births=births, deaths=deaths, unfed=self.unfed)
         self.unfed = 0
         self._index()
+        if self.cultivators:
+            from resident_life import reconcile
+            reconcile(self)
         # Office names refer to real living IDs. Vacancies are filled from the
         # existing adult clan, rather than spawning extra leaders from nothing.
         for member in self.identity['members']:
@@ -607,7 +621,9 @@ class VillagePopulation:
         return deaths,fertile
 
     def to_state(self):
+        from copy import deepcopy
         return dict(version=self.VERSION, seed=self.seed, day=self.day, next_id=self.next_id,
+                    cultivators=deepcopy(self.cultivators),
                     cohorts=[{'first':c.first,'count':c.count,'born':c.born,'status':c.status,
                               'job':c.job,'rank':c.rank,'mortality':c.mortality}
                              for c in self.cohorts], named=dict(self.named),
@@ -650,6 +666,8 @@ class VillagePopulation:
         for value in state['last_year'].values(): integer(value)
         population = cls.__new__(cls)
         population.identity = identity
+        population.cultivators = {}
+        population.recovery = {}
         population.worker_cursor = worker_cursor.copy()
         population.rank_cursor = rank_cursor.copy()
         population.awakening_cursor = 0 if state['version'] < 3 else state['awakening_cursor']
@@ -662,7 +680,7 @@ class VillagePopulation:
         for row in state['cohorts']:
             c = Cohort(**row)
             integer(c.first); integer(c.count, minimum=1); integer(c.born, state['day'], -100 * YEAR)
-            integer(c.rank, 3); integer(c.mortality, 999)
+            integer(c.rank, 5); integer(c.mortality, 999)
             age = (state['day'] - c.born) // YEAR
             if legacy and c.job == 'Elder':
                 c.job = 'Retired'
@@ -685,6 +703,9 @@ class VillagePopulation:
                 else:
                     population.cohorts.append(cohort)
         population._index()
+        if 'cultivators' in state:
+            from resident_life import restore
+            restore(population,state['cultivators'])
         for office in BY_ROLE:
             holders = [c for c in population.cohorts if c.job == office]
             if sum(c.count for c in holders) > 1 or any(c.status != 'Clansman' or c.rank < 2 for c in holders):

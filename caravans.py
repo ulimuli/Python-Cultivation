@@ -143,7 +143,7 @@ class CaravanNetwork(HubTrade):
         if self.calendar_enabled():
             calendar = self.settlement_calendar()
             for key in set(keys):
-                self.market(key)._fulfill_household_orders()
+                # Refreshing a cache must never execute a purchase.
                 calendar.invalidate(key)
 
     def reset_route_events(self):
@@ -327,7 +327,9 @@ class CaravanNetwork(HubTrade):
         wild = getattr(getattr(self.local,'game',None),'wild',None)
         if wild:
             for end in ('a','b'):
-                district = wild['districts'][route[end]]
+                district = wild['districts'].get(route[end])
+                if not district:
+                    continue
                 pressure += district['pressure']//4+5*bool(district['war'])
         return max(2, min(75, route['risk']+pressure-self.security(route)//3))
 
@@ -454,7 +456,11 @@ class CaravanNetwork(HubTrade):
                     yield from parallel_trades.shipment_steps(self,serials,event)
                 else:
                     for serial in serials:yield from self._shipment_steps(serial,event,calendar_mode)
-                due_routes=list(self._due_route_ids(event))
+                # Keep the queue live across generator closes. Only the parallel
+                # scheduler requires a materialized batch.
+                due_routes=self._due_route_ids(event)
+                if parallel_trades.enabled(self):
+                    due_routes=list(due_routes)
                 if (due_routes and parallel_trades.enabled(self) and
                     all(self.routes[key].get('hub') for key in due_routes)):
                     yield from parallel_trades.dispatch_steps(self,due_routes,event)
@@ -510,7 +516,7 @@ class CaravanNetwork(HubTrade):
         if serial in self.shipments and shipment['stage']=='Returning' and shipment['arrival_day']<=event:self._homecoming(shipment)
         if serial in self.shipments and shipment['stage']=='Unloading' and not shipment.get('circuit'):self._unload(shipment)
         if calendar_mode and transfer:self.invalidate_settlements((shipment['source'],shipment['target']))
-        elif transfer:
+        if transfer:
             for key in (shipment['source'],shipment['target']):self.market(key)._fulfill_household_orders()
         yield None
 

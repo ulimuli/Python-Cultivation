@@ -59,6 +59,9 @@ class DeeperGameTests(unittest.TestCase):
             self.assertEqual(game.rea, level)
             self.assertEqual(game.rsn, stage_of(level)+1)
             self.assertEqual(STAGES[stage_of(level)], ('Initial stage','Middle stage','Upper stage','Peak stage')[(level-1)%4])
+            if level % 4 == 0:
+                game.aperture.update(essence=60,reserves={})
+                game.loc_sys.primeval_stones = 2000
             game.cue = game.acr; game.realms()
             self.assertEqual(game.cue, 0)
         self.assertEqual((rank_of(game.rea), game.rsn), (5, 4))
@@ -77,6 +80,12 @@ class DeeperGameTests(unittest.TestCase):
             self.assertEqual(game.rea, level)
         game.character = {'aptitude':60, 'aptitude_choice':'Legacy'}
         game.rea = 16
+        from cultivation import sync
+        sync(game)
+        game.cue = game.acr
+        game.loc_sys.primeval_stones = 0
+        self.assertIn('1250',barrier(game))
+        game.loc_sys.primeval_stones = 1250
         self.assertIsNone(barrier(game))
 
     def test_wall_nurturing_does_not_bank_future_stages_or_charge_useless_training(self):

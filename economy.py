@@ -194,6 +194,8 @@ class TribeMarket(PrimevalWallet):
                 entry = resource(group, tier)
                 low, high = ((10, 20) if group != specialty else (40, 60)) if tier == 0 else ((6, 12) if tier == 1 else (2, 5) if tier == 2 else (0, 2))
                 entry['amount'] = rng.randint(low, high) * unit_scale(group, tier)
+                if tier and group == 'Food path' and group != specialty:
+                    entry['amount'] = 0
                 self.goods[entry['item']] = entry
         initial_stock = rng.randint(0, 1) if rarity == 'Rare' else rng.randint(1, 3)
         self.goods.setdefault(self.product['item'], dict(self.product, amount=initial_stock * MATERIAL_UNITS))

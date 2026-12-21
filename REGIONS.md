@@ -108,7 +108,7 @@ Generation 7 saves contain a compact terrain descriptor: seed, dimensions,
 settlement coordinates and terrain alterations. Unexplored terrain reconstructs
 deterministically; population, Gu, stocks and funded journeys restore their
 actual saved ledgers. Chunked worlds and large dense saves compress their JSON
-with gzip. Save format 18 supports validated JSON/gzip and compact economic rows. Older formats are unsupported.
+with gzip. Save format 22 supports validated JSON/gzip and compact economic rows. Older formats are unsupported.
 Start a new game to generate the five-region
 landscape. Applications that do not understand generation 7 cannot load its
 chunked terrain descriptor.

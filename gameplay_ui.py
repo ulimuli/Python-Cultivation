@@ -255,7 +255,10 @@ def missions_panel(game):
             needs = f"Bring {offer['quantity']} {offer['item']}. " if 'item' in offer else ''
             duration = f"Work: {offer['duration']} hours. " if offer.get('duration') is not None else ''
             score = f"Group standing needed: {offer['required_score']}. " if offer.get('required_score') else ''
-            detail.set(offer['reason']+'\n'+needs+duration+score+f"Issued by the {offer['role']}. "+
+            from cultivation import rank_of
+            gap = offer['rank']-rank_of(game.rea)
+            risk = ('Above your rank' if gap>0 else 'At your rank' if gap==0 else 'Below your rank')
+            detail.set(risk+' · '+offer['reason']+'\n'+needs+duration+score+f"Issued by the {offer['role']}. "+
                        ('Clan members only.' if offer['member'] else 'Trusted outsiders may deliver goods.'))
     tree.bind('<<TreeviewSelect>>', selected)
     details_box(footer,detail,height=4)
@@ -305,7 +308,7 @@ def missions_panel(game):
     ttk.Button(map_actions,text='Visit mission hall',command=visit_hall).pack(side='left',padx=3)
     jobs = game.teams.villages.get(here[0],{}).get('tasks',{}) if here else {}
     ledger = game.teams.villages.get(here[0],{}) if here else {}
-    wrapped(underway,text=f'{len(jobs)} local groups currently carry out accepted assignments. Their reserved rewards pay into real household savings.').pack(fill='x',pady=4)
+    wrapped(underway,text=f'{len(jobs)} local groups currently carry out accepted assignments. Their reserved wages are shared among participants.').pack(fill='x',pady=4)
     jobs_tree = table(underway,('group','job','rank','return','reward'),7)
     for column,title,width in zip(('group','job','rank','return','reward'),('Group / crew','Accepted assignment','Rank','Returns day','Stones reserved'),(210,330,60,115,140)):
         jobs_tree.heading(column,text=title,command=lambda c=column:sortable(jobs_tree,c,c in ('rank','return','reward')))

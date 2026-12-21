@@ -2,6 +2,9 @@
 
 A letter-based cultivation game inspired by the Gu world of *Reverend Insanity*.
 
+[Update 1 — The Mortal World](CHANGELOG.md) covers mortal ranks 1–5, individual
+Gu Masters, the wilderness economy and the new save format. Start a fresh world.
+
 ## Run
 
 Use a Python installation with Tkinter. From this directory:
@@ -40,8 +43,8 @@ caravan deliveries. Habitat output accumulates continuously and new Gu emerge on
 monthly habitat cycles. Active missions, travel, meals and starvation retain
 their own deadlines. Every settlement participates, regardless of camera distance.
 The aperture uses an RPG-style cultivation sheet with a graphical primeval sea,
-rank colors, membrane stages and a separate aptitude limit. Gu remain in their
-existing management list; the aperture needs no artwork for individual worms.
+stage-specific essence, stored reserves and an aptitude limit. Use Inventory
+to configure combat Gu. Hover over a statistic or select it for its rules.
 For a new game, **Journal** follows your own character through the early academy
 progression: awakening, first Gu, refinement competition, feeding, sparring and
 cultivation. Named local contenders, optional clan sponsorship, allowance disputes
@@ -85,7 +88,7 @@ cached terrain while panning, zooming and updating parties or caravans.
 
 ## Saves
 
-Current save format: **21**. Older formats are unsupported; start a new game.
+The current save format is **22**. Earlier formats are unsupported.
 Three manual slots live in `saves/`. Save capture validates the complete world,
 then writes atomically. A failed write preserves the previous file. Loading
 resumes paused. Existing save files are not automatically deleted or converted.

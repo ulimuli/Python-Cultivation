@@ -3,6 +3,7 @@ import gc
 import copy
 import time
 import unittest
+from test_mission_hall import resident_funds
 from unittest.mock import patch
 
 from clans import clan_key, ensure_clans
@@ -159,7 +160,7 @@ class LocalMissionJourneyTests(unittest.TestCase):
         self.assertTrue(hall._claim(self.key,offer,group,0))
         tasks = game.teams.villages[self.key]['tasks']
         task_id,task = next((ident,task) for ident,task in tasks.items() if task['offer']['id']==offer['id'])
-        household = self.tribe['market'].population.household_stones
+        household = resident_funds(self.tribe['market'].population)
         from frontier import party_position
         def position():
             return party_position(scene.layout,task,local.economy_time,local.caravans)
@@ -175,17 +176,17 @@ class LocalMissionJourneyTests(unittest.TestCase):
         self.assertEqual(position(),target)
         game.dtime(task['work_end']-local.economy_time); self.pump()
         self.assertTrue(task['work_done'])
-        self.assertEqual(self.tribe['market'].population.household_stones,household)
+        self.assertEqual(resident_funds(self.tribe['market'].population),household)
         returning = validate(capture(game))
         self.assertTrue(returning['teams']['villages'][self.key]['tasks'][task_id]['work_done'])
         game.dtime(task['return_at']-local.economy_time-1); self.pump()
         self.assertIn(task_id,tasks)
-        self.assertEqual(self.tribe['market'].population.household_stones,household)
+        self.assertEqual(resident_funds(self.tribe['market'].population),household)
         game.dtime(1); self.pump()
         self.assertNotIn(task_id,tasks)
-        self.assertEqual(self.tribe['market'].population.household_stones,household+offer['reward'])
+        self.assertEqual(resident_funds(self.tribe['market'].population),household+offer['reward'])
         hall.advance_local(local.economy_time)
-        self.assertEqual(self.tribe['market'].population.household_stones,household+offer['reward'])
+        self.assertEqual(resident_funds(self.tribe['market'].population),household+offer['reward'])
 
     def test_day_skip_and_hour_steps_preserve_the_same_full_world_mission_ledgers(self):
         game,local = self.game,self.local

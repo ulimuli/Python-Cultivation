@@ -472,6 +472,8 @@ class TeamNetwork:
         result = task_member_ids(self.villages.get(key,{}).get('tasks',{}))
         from field_combat import injured
         result.update(injured(self.game,key))
+        pop = self.local.caravans.market(key).population
+        result.update(i for i,t in pop.recovery.items() if t>self.local.economy_time)
         if include_player and self.player and self.player['clan'] == key:
             result.update(self.player['members'])
         shipments = (self.local.caravans.source_shipments(key) if hasattr(self.local.caravans,'source_shipments') else
@@ -656,7 +658,9 @@ class TeamNetwork:
         if not self.player or self.player['clan'] != key: return False,'Form or join a five-person group first.'
         if len(self.player['members']) != 4: return False,'Recruit four clan Gu Masters to complete your five-person group.'
         from field_combat import injured
-        if set(self.player['members']).intersection(injured(self.game,key)):
+        recovering = self.local.caravans.market(key).population.recovery
+        if (set(self.player['members']).intersection(injured(self.game,key)) or
+                any(recovering.get(i,0)>self.local.economy_time for i in self.player['members'])):
             return False,'An injured teammate needs recovery at the academy or inn.'
         pop = self.local.caravans.market(key).population
         members = [pop.resident(i) for i in self.player['members']]
@@ -802,6 +806,8 @@ class TeamNetwork:
         mission = self.game.missions.active
         from field_combat import injured
         serials.update(injured(self.game,key,at=(day-1)*DAY))
+        recovery = self.local.caravans.market(key).population.recovery
+        serials.update(i for i,t in recovery.items() if t>(day-1)*DAY)
         serials.update(serial for row in getattr(self.game.missions,'history',())
                        if row.get('local_mission_version') == 1 and row.get('clan') == key
                        and row['start_at'] < day*DAY and row['return_at'] > (day-1)*DAY
@@ -837,6 +843,8 @@ class TeamNetwork:
         for row in getattr(self.game.missions,'history',()):
             if row.get('local_mission_version')==1 and row.get('clan')==key:
                 add(row['start_at']//DAY+1);add((row['return_at']+DAY-1)//DAY+1)
+        for until in self.local.caravans.market(key).population.recovery.values():
+            add((until+DAY-1)//DAY+1)
         academy=getattr(self.game,'academy',{})
         if academy.get('home')==key:
             journey=academy.get('journey') or {}
@@ -926,7 +934,8 @@ class TeamNetwork:
 
     def _actor(self):
         profile = self.game.character or {}
-        age = profile.get('age_at_start',profile.get('age',ADULT))+int(self.local.economy_time)//(360*DAY)
+        from mortal_life import age as current_age
+        age = current_age(profile,self.local.economy_time)
         return dict(serial=-1,name=self.game.nm or 'You',rank=rank_of(self.game.rea),age=age,
                     role=self.player.get('player_role','leader') if self.player else 'leader',job='Group member',gu=[])
 

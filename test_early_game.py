@@ -24,6 +24,7 @@ def stones(game):
     for entries in local.tiles_col.values():
         for tribe in entries:
             values.extend((tribe['market'].primeval_stones,tribe['market'].population.household_stones))
+            values.extend(r['wallet'] for r in tribe['market'].population.cultivators.values())
             if tribe['market'].payroll:values.append(tribe['market'].payroll['bonus_escrow'])
     values.extend(s['fee']+s.get('purse',0) for s in local.caravans.shipments.values())
     values.extend(t['escrow'] for v in game.teams.villages.values() for t in v['tasks'].values())

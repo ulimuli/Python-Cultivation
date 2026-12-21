@@ -23,9 +23,13 @@ def hall_game():
     return game,key,tribe
 
 
+def resident_funds(pop):
+    return money(pop.household_stones+sum(r['wallet'] for r in pop.cultivators.values()))
+
+
 def funds(game):
     local = game.loc_sys
-    return money(sum(m.primeval_stones+m.population.household_stones
+    return money(sum(m.primeval_stones+resident_funds(m.population)
                      for m in map(local.caravans.market,local.caravans.assignments))
                  +sum(s['fee']+s['purse'] for s in local.caravans.shipments.values())
                  +sum(t['escrow'] for v in game.teams.villages.values() for t in v['tasks'].values())
@@ -185,7 +189,7 @@ class MissionHallTests(unittest.TestCase):
         for person in [p for p in game.teams.candidates(key) if p['available']][:4]: game.teams.recruit(person['serial'])
         game.teams.set_policy('Cautious')
         offer = next(o for o in game.missions.board() if o['kind'] == 'watch')
-        before = funds(game); household = tribe['market'].population.household_stones
+        before = funds(game); household = resident_funds(tribe['market'].population)
         self.assertIn('accepted',game.missions.accept(offer['id']))
         from village_missions import place_for_site
         game.loc_sys.cur_plc=place_for_site(offer['id'],game.missions.required_site(),offer['kind'],offer['title'])
@@ -196,12 +200,12 @@ class MissionHallTests(unittest.TestCase):
         self.assertTrue(game.missions.active['work_done'])
         self.assertEqual(game.teams.player['completed'],0)
         self.assertEqual(game.loc_sys.primeval_stones,0)
-        self.assertEqual(tribe['market'].population.household_stones,household)
+        self.assertEqual(resident_funds(tribe['market'].population),household)
         game.loc_sys.cur_plc='Mission Board'
         self.assertIn('completed',game.missions.report())
         self.assertEqual(game.teams.player['completed'],1)
         self.assertEqual(game.teams.villages[key]['standings']['Player']['completed'],1)
-        self.assertEqual(tribe['market'].population.household_stones-household,offer['reward']-game.loc_sys.primeval_stones)
+        self.assertEqual(resident_funds(tribe['market'].population)-household,offer['reward']-game.loc_sys.primeval_stones)
         self.assertEqual(before,funds(game))
 
 

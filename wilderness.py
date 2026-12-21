@@ -2,6 +2,7 @@
 from functools import lru_cache
 from frontier import Frontier
 from animals import ANIMALS
+import roaming_masters
 from naming import personal_name
 from economy import DAY, resource
 from naming import stable_number
@@ -9,15 +10,14 @@ from gu_catalogue import catalogue
 
 MONTH = DAY*30
 TITLES = ('Beast','Hundred Beast King','Thousand Beast King','Myriad Beast King','Beast Emperor')
-SITES = (('Bamboo grove','Wood path'), ('Spirit spring',None), ('Iron vein','Metal path'),
-         ('Poison marsh','Poison path'), ('Blood pool','Blood path'), ('Thunderwood','Lightning path'),
-         ('River bed','Water path'), ('Beast nest','Strength path'))
+from resource_registry import SITES, deposits, capacity, renewal
+from economy import RARITIES
 REGIONAL = dict(southern_border='A005',northern_plains='A011',eastern_sea='A009',
                 central_continent='A016',western_desert='A022')
 
 
 def new_world(game):
-    world = dict(month=0, districts={}, dead=False, hp=100, hp_at=0, log=[], formation='Balanced')
+    world = dict(month=0,trip_day=0, districts={}, dead=False, hp=100, hp_at=0, log=[], formation='Balanced')
     local = game.loc_sys
     neighbors = {}
     for route in local.caravans.routes.values():
@@ -51,10 +51,7 @@ def new_world(game):
             packs[ident] = dict(count=count,rank=rank,leader=1,wound=0,
                 gu=animal.gu if rank>1 or roll%5==0 else '',food=100,loss=0,
                 coord=habitat(terrain_seed,animal.habitat,roll),delta=0)
-        site_ids = [1, (seed%6)+2, 0, 2+(seed+3)%6]
-        sites = [dict(kind=n,stock=18,rank=1+(seed//(j+1))%5,owner=key)
-                 for j,n in enumerate(site_ids)]
-        sites[0]['rank'] = 1
+        sites = deposits(seed,key,region)
         world['districts'][key] = dict(packs=packs,sites=sites,pressure=0,tide=False,
             secret=0,scouts=0,guard=0,seed=seed,terrain_seed=terrain_seed,war=0,neighbor=neighbors.get(key),
             council=[1+seed%5,1+(seed//5)%5], report=[], bounty=ids[0],
@@ -64,8 +61,10 @@ def new_world(game):
 
 def actor(seed,role):
     gu = tuple(ANIMALS.values())[seed%len(ANIMALS)].gu
-    return dict(name=personal_name(seed),role=role,rank=max(catalogue()['worms'][gu]['rank'],1+seed%3),
-                gu=gu,motive=('Wealth','Renown','Survival')[seed//3%3],hurt=0,alive=True)
+    veteran = stable_number(f'veteran/{seed}')%10000
+    rank = 5 if veteran<5 else 4 if veteran<150 else 1+seed%3
+    return roaming_masters.initialize(dict(name=personal_name(seed),role=role,rank=max(catalogue()['worms'][gu]['rank'],rank),
+                gu=gu,motive=('Wealth','Renown','Survival')[seed//3%3],hurt=0,alive=True),seed)
 
 
 @lru_cache(maxsize=2048)
@@ -156,7 +155,9 @@ def month_step(district, month, security):
     district['tide'] = district['pressure']>=48
     district['guard'] = 0
     for site in district['sites']:
-        site['stock'] = min(30,site['stock']+max(1,7-site['rank']))
+        amount,interval = renewal(site)
+        if month % interval == 0:
+            site['stock'] = min(capacity(site),site['stock']+amount)
 
 
 def advance(game,month):
@@ -164,13 +165,24 @@ def advance(game,month):
     if not world:
         return
     while world['month'] < month:
+        roaming_masters.visits(game,(world['month']+1)*30)
         world['month'] += 1
         for d in world['districts'].values():
             d['war'] = max(0,d['war']-1)
+        from resident_life import review_village
+        for key,d in world['districts'].items():
+            review_village(game,key,world['month'])
+            for slot in ('captain','outsider'):
+                npc = d[slot]
+                if not npc['alive'] and world['month']%12 == 0:
+                    npc = d[slot] = actor(stable_number(f"{key}/{slot}/{world['month']}"),npc['role'])
+                roaming_masters.month_step(npc,world['month'])
         for key in sorted(world['districts']):
             d = world['districts'][key]
             politics(world,key,d)
         for key,d in world['districts'].items():
+            roaming_masters.depart(d['captain'])
+            roaming_masters.depart(d['outsider'])
             village = game.teams.villages.get(key,{})
             if d['tide'] and village:
                 village['security'] = max(0,village['security']-10)
@@ -179,7 +191,8 @@ def advance(game,month):
             if site['owner']!=key and site['stock']:
                 market = game.loc_sys.caravans.market(site['owner'])
                 path = SITES[site['kind']][1]
-                stock = market.goods[resource(path)['item']]
+                item = resource(path,site['rank'],site['rarity'])
+                stock = market.goods.setdefault(item['item'],item)
                 amount = min(3,site['stock'],max(0,int(market.capacity-stock['amount'])))
                 stock['amount'] += amount
                 site['stock'] -= amount
@@ -205,6 +218,7 @@ def validate(world,keys):
     assert type(world['hp']) is int and 0<=world['hp']<=100 and world['hp_at']>=0
     assert isinstance(world['log'],list) and len(world['log'])<=20
     assert type(world['month']) is int and world['month']>=0
+    assert type(world['trip_day']) is int and 0<=world['trip_day']<=world['month']*30+22
     assert set(world['districts'])==keys
     assert type(world['dead']) is bool and world['formation'] in ('Balanced','Shield','Pursuit')
     for key,d in world['districts'].items():
@@ -216,6 +230,7 @@ def validate(world,keys):
         assert (d['bounty'] is None or d['bounty'] in d['packs']) and len(d['sites'])==4
         assert len(d['council'])==2 and all(type(v) is int and v>=0 for v in d['council'])
         for npc in (d['captain'],d['outsider']):
+            roaming_masters.validate(npc)
             assert npc['gu'] in catalogue()['worms'] and 1<=npc['rank']<=5
             assert type(npc['alive']) is bool and npc['hurt']>=0
         assert 0<=d['pressure']<=100 and 0<=d['secret']<=2
@@ -225,16 +240,18 @@ def validate(world,keys):
             assert type(p['count']) is int and 0<=p['count']<=150000
             assert 1<=p['rank']<=5 and p['wound']>=0 and 0<=p['food']<=100
             assert len(p['coord'])==2 and all(type(n) is int and abs(n)<=500 for n in p['coord'])
+        assert d['sites'][0]['kind']==1 and all(s['kind']!=1 for s in d['sites'][1:])
         for site in d['sites']:
+            assert site['rarity'] in RARITIES and type(site['stock']) is int
+            assert site['stock']<=capacity(site)
             assert 0<=site['stock']<=30 and 1<=site['rank']<=5
             assert 0<=site['kind']<len(SITES) and site['owner'] in keys
 
 
 def fighting(actor,month):
-    if not actor['alive'] or actor['hurt']>month:
+    if not actor['alive'] or actor['hurt']>month or actor['trip']!='Field':
         return 0
-    use = catalogue()['worms'][actor['gu']]['use']
-    return actor['rank']*15+int(use['power']*(.15 if use['kind']=='buff' else 9))
+    return max(1,actor['power']//4)
 
 
 def politics(world,key,d):
@@ -243,9 +260,29 @@ def politics(world,key,d):
     captain, outsider = d['captain'],d['outsider']
     wall,war = d['council']
     d['council'] = [max(0,wall-1)+roll%2,max(0,war-1)+(roll//2)%2]
+    # A discovered prize is contested until someone actually takes it.
+    if d['secret'] < 2 and month%6 == 0:
+        from mortal_life import opportunity, claim
+        choice,_ = opportunity(d)
+        if choice and roll%5 == 0:
+            candidates = [a for a in (captain,outsider) if a['alive'] and a['hurt']<=month
+                          and (a['age']>=65 if choice=='life' else a['aptitude']<99)]
+            if candidates:
+                winner = max(candidates,key=lambda a:(a['age'] if choice=='life' else a['power']))
+                d['secret'] = 1
+                profile = dict(aptitude=winner['aptitude'],lifespan_gained=winner['years_gained'])
+                claim(profile,d,choice)
+                winner.update(aptitude=profile['aptitude'],years_gained=profile['lifespan_gained'])
+                d['report'] = (d['report']+[winner['name']+' claimed the inheritance.'])[-6:]
     strength = fighting(captain,month)
     rival = fighting(outsider,month)
     notices = []
+    def bounty(npc,count):
+        if count:
+            npc['bounty'] += p['rank']*4
+            for path,amount in ANIMALS[ident].drops(count):
+                roaming_masters.collect(npc,path,amount)
+
     def injury(npc):
         if npc['motive']=='Survival' or roll%9:
             npc['hurt'] = month+2
@@ -261,6 +298,7 @@ def politics(world,key,d):
             d['guard'] += strength//4
         if p['count'] and (captain['motive']!='Survival' or p['rank']<=captain['rank']):
             n = reduce_pack(p,min(p['count']//3,strength//2))
+            bounty(captain,n)
             notices.append(f"Patrol culled {n} {ANIMALS[ident].name}.")
             if p['rank']*16>strength+roll%40:
                 injury(captain)
@@ -283,13 +321,19 @@ def politics(world,key,d):
         if outsider['role']=='Raider':
             if rival+roll%30>strength+d['guard']:
                 site = max(d['sites'],key=lambda s:s['stock'])
-                site['stock'] = max(0,site['stock']-(12 if outsider['motive']=='Wealth' else 8))
+                stolen = min(site['stock'],12 if outsider['motive']=='Wealth' else 8)
+                site['stock'] -= stolen
+                if site['kind']==1:
+                    outsider['stones'] += stolen
+                else:
+                    roaming_masters.collect(outsider,SITES[site['kind']][1],stolen,site['rank'],site['rarity'])
                 d['guard'] -= 8
                 notices.append('Raider looted '+SITES[site['kind']][0]+'.')
             elif roll%3==0:
                 injury(outsider)
         else:
             n = reduce_pack(p,min(p['count']//4,rival//(2 if outsider['motive']=='Renown' else 4)))
+            bounty(outsider,n)
             notices.append(f"Wanderer hunted {n} beasts.")
             if p['rank']>outsider['rank'] and roll%4==0:
                 injury(outsider)

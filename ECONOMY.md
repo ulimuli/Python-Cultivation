@@ -55,8 +55,8 @@ replacement payments circulate existing stones between the clan treasury and
 communal household savings. Unavailable stock or money causes an unmet meal.
 
 Hungry primary Gu stop tending work and prevent mission or caravan mustering.
-Starved specimens stay dead; inspecting residents cannot replace them. Monthly
-replacements consume one matching resource and 5 × 5^rank stones per Gu. Newly
+Starved specimens stay dead; inspecting residents cannot replace them. Replacements
+require a living specimen and enough savings to pay the local price. Newly
 awakened residents also need this paid acquisition. Promotions retain existing
 lower-rank Gu. Gu and owner rank are distinct; a higher-rank Gu cannot work for
 an owner whose aperture is below it.
@@ -77,7 +77,7 @@ Resource map layers retain their existing production-potential previews. The cha
 
 ## Saving and scale
 
-Save format 18 restores current ledgers directly. Earlier save formats are unsupported.
+Save format 22 restores current ledgers directly. Earlier save formats are unsupported.
 
 Costs scale with ownership ranges and simulated days, rather than with people.
 Two billion residents therefore do not require two billion NPC or Gu objects.
@@ -87,3 +87,26 @@ accounts. Long histories and large numbers of activated villages still add work.
 
 Run `python benchmark_resident_gu.py` for a 30-day simulation and save-size
 measurement at 6,000, one million and two billion residents.
+
+
+## Personal finances in Update 1
+
+The mission hall divides an NPC reward among the actual participants. The
+money moves out of escrow or household funds once. A resident's lifetime
+earnings are a history, while the wallet holds spendable stones.
+
+On payday the village shares at most 10% of funded wages with eligible
+active residents. Signed household orders take priority. Rank and occupation
+weight the shares. Kin can share a basic allowance when a working Gu dies.
+A resident pays for a breakthrough from the wallet first. The household
+can cover the remainder from uncommitted savings.
+
+Private shopping prioritizes road rations, feed and an imminent major wall.
+Residents can sell a fed specimen before an upgrade,
+or offer one for sale when future meals are unaffordable. Hungry Gu cannot
+be sold. Private Gu follow their catalogue meal intervals and grace periods.
+
+If all working resource keepers lack fed Gu, idle keepers can gather at most
+15 common Rank 1 units of their local specialty per person per month. Each
+unit consumes a ration above a 30-day reserve. No emergency gathering occurs
+during a shortage or when the warehouse is full.

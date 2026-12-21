@@ -20,7 +20,7 @@ def time_action(function):
     @wraps(function)
     def guarded(owner,*args,**kwargs):
         game = getattr(owner,'game',None) or getattr(getattr(owner,'local',None),'game',None) or owner
-        if (getattr(game,'wild',None) or {}).get('dead') and function.__name__ not in ('show','save_game','close_inv'):
+        if (getattr(game,'wild',None) or {}).get('dead') and function.__name__ not in ('show','show_character','save_game','close_inv'):
             return None
         engine = game.__dict__.get('_simulation_time')
         if engine is not None and engine.busy:
@@ -363,7 +363,11 @@ class SimulationTime:
                 seconds = int(remaining)
                 self.last_stop_reason = 'Contract deadline'
                 game.output.insert('end','Time advance stopped at your contract deadline.\n')
+        from mortal_life import lifetime_end
+        death = lifetime_end(game.character)
         end = game.loc_sys.economy_time+seconds
+        if death is not None:
+            end = min(end,death)
         trade_here=trading
         from opening_story import tick as opening_tick,next_event as opening_event
         opening_tick(game)
@@ -403,6 +407,15 @@ class SimulationTime:
                 break
         self._gu_tick(trade_here)
         opening_tick(game)
+        if death is not None and game.loc_sys.economy_time >= death:
+            if not getattr(game,'wild',None):
+                from wilderness import new_world
+                game.wild = new_world(game)
+            game.wild['dead'] = True
+            self.last_stop_reason = 'Your lifespan has ended. Open Character to continue.'
+            if hasattr(game,'root'):
+                game.root.after_idle(game.show_character)
+            game.output.insert('end',self.last_stop_reason+'\n')
         # Settle arrivals/completions at this timestamp even when the requested
         # skip ends here. Splitting an advance cannot delay a reward by one tick.
         if (not self.last_stop_reason and getattr(game,'daily_schedule',None)
@@ -501,11 +514,21 @@ class SimulationTime:
                 if keys:local.caravans.settle_dependencies(keys)
                 yield from hall.advance_local_steps(until)
                 if keys:local.caravans.invalidate_settlements(keys)
-            local.economy_time += span
             wild = getattr(getattr(local,'game',None),'wild',None)
+            if wild and not calendar:
+                span = min(span,DAY-local.economy_time%DAY)
+            local.economy_time += span
             if wild and local.economy_time >= (wild['month']+1)*30*DAY:
                 from wilderness import advance
+                # Settle monthly territorial changes before midnight production.
+                if calendar:
+                    local.caravans.settle_dependencies(wild['districts'])
                 advance(local.game,int(local.economy_time//(30*DAY)))
+                if calendar:
+                    local.caravans.invalidate_settlements(wild['districts'])
+            if wild and local.economy_time%DAY==0:
+                from roaming_masters import visits
+                visits(local.game,int(local.economy_time//DAY))
             if calendar:
                 day = int(local.economy_time//DAY)
                 if day != local.caravans.day:

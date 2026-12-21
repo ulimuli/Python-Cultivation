@@ -106,7 +106,9 @@ def hunt(game,key,d,ident,formation):
         distance = max(0,distance-closing)
     if not hp and pursuit:
         game.wild['dead'] = True
-        lines.append('You died in pursuit. Load a save or start a new life.')
+        if hasattr(game,'root'):
+            game.root.after_idle(game.show_character)
+        lines.append('You died in pursuit. Open Character to continue.')
     elif not hp:
         hp = 1
         lines.append('Emergency withdrawal. Recover before another hunt.')
@@ -164,6 +166,9 @@ def order(game,key,action,target=None,formation='Balanced'):
         point = p['coord']
         message,extra = hunt(game,key,d,target,formation)
         seconds += extra
+    elif action=='contest':
+        from roaming_masters import contest
+        message = contest(game,d)
     elif action=='gather':
         site = d['sites'][target]
         point = POINTS[target]
@@ -175,15 +180,20 @@ def order(game,key,action,target=None,formation='Balanced'):
         n = min(3,site['stock'])
         site['stock'] -= n
         if path:
-            add_item(game,path,n,site['rank'])
+            add_item(game,path,n,site['rank'],site['rarity'])
         else:
             loc.primeval_stones += n
-        message = f"{name} · gained {n} "+(path+' materials.' if path else 'primeval stones.')
+        message = f"{name} · gained {n} "+(f"R{site['rank']} {site['rarity']} {path} materials." if path else 'primeval stones.')
     elif action=='scout' and d['secret']==0:
         d['scouts'] += 1
         d['secret'] = int(d['scouts']>=2+d['seed']%3)
         seconds *= 4
         message = 'Hidden inheritance discovered!' if d['secret'] else 'Found another trace. Scout again.'
+    elif action in ('life','aptitude'):
+        from mortal_life import claim
+        message = claim(game.character,d,action)
+        if d['secret'] != 2:
+            return message
     elif action in ('worm','stores') and d['secret']==1:
         d['secret'] = 2
         ident = ANIMALS[next(iter(sorted(d['packs'])))].gu

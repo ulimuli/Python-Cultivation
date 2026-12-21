@@ -142,6 +142,10 @@ def household_market(market,day,residents=None,*,bootstrap=False):
         pop.household_stones=money(pop.household_stones+paid)
         state.update(earned_units=carry,arrears_micros=owed-payment,last_paid=paid,
             total_paid=money(state['total_paid']+paid),next_payday=(day//30+1)*30)
+        # Share up to a tenth of funded wages after outstanding food orders.
+        if payment and pop.cultivators:
+            from resident_market import share_pay
+            share_pay(market,day,payment)
     market.household_next_trade=state['next_payday']
     # Basic subsistence is normally in kind. Buy real imported rations when the
     # communal granary cannot cover the following month.

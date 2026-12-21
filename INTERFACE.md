@@ -46,7 +46,7 @@ The sea shows its actual percentage of the whole aperture. A separate dashed
 line marks the aptitude ceiling; next-stage essence has a distinct layer.
 Rank changes the essence color and stage changes the membrane. The existing
 nurture, rest, stone absorption, breakthrough and Gu-management actions retain
-their rules. Unawakened and immortal characters keep their appropriate guards.
+their rules. Awakening unlocks use of the aperture. Rank 5 peak ends progression.
 
 There are no individual Gu illustrations or markers on this screen. **Gu worms**
 opens the existing list, so neither the drawing nor its updates scan the player's

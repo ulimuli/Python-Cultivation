@@ -1,6 +1,7 @@
 """Weekly councils reduce decisions while exact journeys and escorts keep time."""
 import copy
 import unittest
+from test_mission_hall import resident_funds
 from unittest.mock import patch
 
 import economy
@@ -55,16 +56,16 @@ class WeeklyMissionPlanningTests(unittest.TestCase):
         self.assertTrue(hall._claim(key,offer,group,0))
         ident,task=next(iter(game.teams.villages[key]['tasks'].items()))
         work,returned=task['work_end'],task['return_at']
-        money=tribe['market'].population.household_stones
+        money=resident_funds(tribe['market'].population)
         for village in game.teams.villages.values(): village['next_dispatch']=7
         self.assertEqual(game.teams.next_event(),1)
         self.assertEqual(hall.due_event_keys(1),{key})
         hall.advance_local(work)
         self.assertTrue(task['work_done']);self.assertIn(ident,game.teams.villages[key]['tasks'])
-        self.assertEqual(tribe['market'].population.household_stones,money)
+        self.assertEqual(resident_funds(tribe['market'].population),money)
         hall.advance_local(returned)
         self.assertNotIn(ident,game.teams.villages[key]['tasks'])
-        self.assertEqual(tribe['market'].population.household_stones,money+offer['reward'])
+        self.assertEqual(resident_funds(tribe['market'].population),money+offer['reward'])
 
     def test_public_planning_date_edits_update_the_due_index(self):
         game,key,_=calendar_game();teams=game.teams

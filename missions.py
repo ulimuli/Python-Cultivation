@@ -275,6 +275,10 @@ class ClanMissions:
             self.hall.finished(mission,success,self.now//DAY)
             party = self.game.teams.player
             if mission.get('team') and party:
+                from resident_life import report
+                share = mission['reward']-(mission['reward']+len(mission['team']))//(len(mission['team'])+1)
+                report(market,mission['team'],success,share if success else 0,mission['merit'],
+                       self.now,party.get('roles',{}),mission.get('accepted',self.now))
                 self.game.teams.record_result(mission['clan'],party.get('source_group') or party.get('id'),
                                               success,mission['reward'] if success else 0,mission['merit'] if success else 0)
         else:

@@ -56,7 +56,7 @@ REGIONAL_WEIGHTS = {
                     'Ice and snow path': .1},
     'central_continent': {},
 }
-STAPLE_PATHS = ('Wood path', 'Metal path', 'Earth path', 'Water path', 'Fire path', 'Food path')
+STAPLE_PATHS = ('Wood path', 'Metal path', 'Earth path', 'Water path', 'Fire path')
 
 
 class WorldEconomy:
@@ -96,6 +96,8 @@ class WorldEconomy:
                              for tile, amount in samples.items()) for path in GROUPS}
         for path, multiplier in REGIONAL_WEIGHTS.get(region.get('major_region'), {}).items():
             weights[path] *= multiplier
+        # Staple crops are produced by farmers independently of cultivation.
+        weights['Food path'] *= .002
         return weights
 
     def _staple_sites(self):

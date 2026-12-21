@@ -484,7 +484,7 @@ class MissionHall:
 
     def _perform_local_work(self, key, task):
         """One physical handover/effect at the objective; no reward is paid."""
-        kernel=getattr(_native,'mission_work',None)
+        kernel=None if self._district_patrol(key,task) else getattr(_native,'mission_work',None)
         if (kernel is not None and eligible is _STANDARD_ELIGIBLE
                 and getattr(self._group_ready,'__func__',None) is _STANDARD_READY):
             result=kernel(self,key,task)
@@ -497,6 +497,9 @@ class MissionHall:
         if success:
             from field_combat import npc_patrol
             success = npc_patrol(self.game,task)
+            if success and self._district_patrol(key,task):
+                from resident_life import patrol
+                success = patrol(self.game,task)
         if offer['kind'] == 'provisions':
             success = success and pop.total*90-pop.food >= task['cargo']
             if success: pop.food += task['cargo']; task['cargo'] = 0
@@ -506,7 +509,26 @@ class MissionHall:
         task['work_success'] = bool(success)
 
     def _finish(self, key, ident, task, day, *, reported_at=None):
-        kernel=getattr(_native,'mission_finish',None)
+        result = self._settle_report(key,ident,task,day,reported_at=reported_at)
+        if result and task['kind']=='Gu':
+            from resident_life import report
+            task = _mission_copy(task)
+            history = self.game.teams.villages[key]['history'][-1]
+            report(self.network.market(key),task['members'],history['result']=='Completed',
+                   history['paid'],task['offer']['merit'],day*DAY if reported_at is None else reported_at,
+                   task['roles'],task.get('start_at',task['start_day']*DAY),bonus=True)
+        return result
+
+    def _district_patrol(self,key,task):
+        wild = getattr(self.game,'wild',None)
+        if not (wild and key in wild['districts'] and task.get('local_mission_version')==1
+                and task['kind']=='Gu' and _mission_copy(task)['offer']['kind']=='patrol'):
+            return False
+        # The supervised academy trail already resolves its own finite packs.
+        return not (self.game.academy.get('journey') and self.game.academy.get('home')==key)
+
+    def _settle_report(self,key,ident,task,day,*,reported_at=None):
+        kernel=None if self._district_patrol(key,task) else getattr(_native,'mission_finish',None)
         if (kernel is not None and eligible is _STANDARD_ELIGIBLE
                 and getattr(self._group_ready,'__func__',None) is _STANDARD_READY
                 and getattr(self._perform_local_work,'__func__',None) is _STANDARD_WORK):

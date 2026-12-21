@@ -83,7 +83,7 @@ class LivePanels:
         return saved
 
     def restore(self,saved):
-        buckets={kind:iter(row for row in saved if row[0]==kind) for kind in ('tree','book','scroll')}
+        buckets={kind:iter([row for row in saved if row[0]==kind]) for kind in ('tree','book','scroll')}
         for widget in self.widgets(self.owner):
             kind='tree' if isinstance(widget,ttk.Treeview) else 'book' if isinstance(widget,ttk.Notebook) else 'scroll' if isinstance(widget,tk.Canvas) else None
             row=next(buckets[kind],None) if kind else None

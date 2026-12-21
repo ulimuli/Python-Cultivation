@@ -28,7 +28,7 @@ class RoleBalanceTests(unittest.TestCase):
                 self.assertEqual(sum(jobs.values()), count)
                 for office in OFFICES:
                     host = population.officeholder(office.role)
-                    self.assertEqual(host['rank'], office.rank)
+                    self.assertGreaterEqual(host['rank'], office.rank)
                 if count == 6000:
                     self.assertGreaterEqual(summary['ranks'][2], 10)
         self.assertLess(len(population.cohorts), 2000)

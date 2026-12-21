@@ -563,10 +563,9 @@ class PlayerSchedule:
             if op in ('mission','mission_work'): return g.missions.complete()
             if op=='mission_report': return g.missions.report()
             if op=='breakthrough':
-                from cultivation import barrier, sync, STAGES, stage_of
-                obstruction=barrier(g)
-                if obstruction or g.cue<g.acr: return 'Blocked: '+str(obstruction or 'Nurture the aperture wall first.')
-                g.cue-=g.acr;g.rea+=1;sync(g)
+                from cultivation import breakthrough, STAGES, stage_of
+                obstruction=breakthrough(g)
+                if obstruction: return 'Blocked: '+obstruction
                 return f'Reached {g.step}, {STAGES[stage_of(g.rea)]}.'
             if op=='buy_resource':
                 market=g.loc_sys.active_market()

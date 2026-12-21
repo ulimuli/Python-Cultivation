@@ -797,7 +797,16 @@ class Loc_sys(VillageLocationPanels, PrimevalWallet):
                 ('Buy 1',1,True), ('Buy max',None,True), ('Sell 1',1,False), ('Sell max',None,False)]):
             ttk.Button(self.acf, text=label, command=lambda amount=amount, buying=buying:
                        self.count_item(amount, buying)).place(x=5+index*102, y=215, width=98)
-        ttk.Label(self.acf, text='Prices per individual unit; totals follow supply.').place(x=5, y=245)
+        note = ttk.Label(self.acf,text='Select goods to see local demand.')
+        note.place(x=5,y=245)
+        def demand(event):
+            market = self.active_market()
+            name = self.trade_tree.focus()
+            if market and name in market.goods:
+                needed = market.demand(14).get(name,0)
+                stock = market.goods[name]['amount']
+                note.configure(text=f'14-day demand {needed:,} · Shortfall {max(0,needed-stock):,}')
+        self.trade_tree.bind('<<TreeviewSelect>>',demand)
         self.marketplace()
 
     def clan_price_modifier(self):

@@ -17,7 +17,7 @@ from mao_generator import Map_generator
 from map_zoom import attach_zoom
 from currency import PrimevalWallet, balance
 from ui_bindings import bind_owned, unbind_owned, release_owned
-from cultivation import rank_of, stage_of, rank_name, STAGES, WALLS, ESSENCE, grade, rate, barrier, sync as sync_cultivation
+from cultivation import breakthrough, realm, rank_of, stage_of, rank_name, STAGES, WALLS, ESSENCE, grade, rate, barrier, sync as sync_cultivation
 
 
 def cache_map_frame(cache, key, cells):
@@ -373,24 +373,37 @@ class Game(PrimevalWallet, DailyPlanner):
 
     @time_action
     def show_character(self):
+        from mortal_life import age, panel as end_panel
+        if (getattr(self,'wild',None) or {}).get('dead'):
+            return end_panel(self)
         from clans import ensure_clans, RANKS, standing
         panel=self.open_overlay('CHARACTER',scroll=True)
         if self.character is None:
             text=f'{self.nm or "Wanderer"}\nBackground unspecified (older character).'
         else:
             c=self.character
-            text=(f"{c['name']} | {c['gender']} | Starting age: {c['age_at_start']}\n"
+            text=(f"{c['name']} | {c['gender']} | Age: {age(c,self.loc_sys.economy_time)}\n"
                   f"Family: {c['origin']}\nHome: {c['home_village']}\nBirth clan: {c['home_clan']}\n\n"+
                   '\n'.join(f'{key}: {value}' for key,value in c['appearance'].items()))
             talent = ('Awaiting the awakening ceremony' if not self.aperture['awakened'] else 'Unrecorded (legacy balance)' if c['aptitude_choice'] == 'Legacy'
                       else f"{grade(c['aptitude'])} grade | Primeval sea capacity: {c['aptitude']}%")
             text += '\n\nAptitude: '+talent
+            if c.get('lifespan_gained'):
+                text += f"\nLifespan gained: {c['lifespan_gained']} years"
         stage = STAGES[stage_of(self.rea)] if rank_of(self.rea) <= 5 else 'Immortal aperture'
         text += f'\nCultivation: {rank_name(self.rea)}, {stage}' if self.aperture['awakened'] else '\nCultivation: Mortal, unawakened'
+        if self.aperture['awakened']:
+            from cultivation import realm, barrier
+            from stat_registry import preview
+            s = preview(self,self.gu.ready_group())['stats']
+            text += (f"\n{realm(self.rea).essence} essence · {s['energy']:.2f} usable · Wall {self.cue:g}/{self.acr:g}"
+                     f"\nAttack {s['attack']:g} · Defense {s['defense']:g} · Control {s['load']}/{s['capacity']}")
+            if self.cue>=self.acr:
+                text += '\n'+(barrier(self) or 'Ready for breakthrough')
         text += f"\nAcademy: {self.academy['status']}"
         if not self.aperture['awakened']: text += '\nAperture not yet awakened.'
         if self.aperture['awakened'] and rank_of(self.rea) <= 5:
-            text += f'\nAperture wall: {WALLS[stage_of(self.rea)]} | {ESSENCE[rank_of(self.rea)-1]} primeval essence'
+            text += f'\nAperture wall: {WALLS[stage_of(self.rea)]} | {realm(self.rea).essence} primeval essence'
         state=ensure_clans(self); entry=state['records'].get(state['member'])
         if entry:
             text+=f"\n\nCurrent clan: {entry['name']}\nPosition: {RANKS[entry['rank']]}\nRelations: {entry['relation']} ({standing(entry['relation'])})\nContribution: {entry['contribution']} | Lifetime merit: {entry['merit']}"
@@ -649,7 +662,7 @@ class Game(PrimevalWallet, DailyPlanner):
         panel = self.open_overlay('VILLAGE RESIDENTS & ECONOMY')
         lines = [tribe['name'],
                  f"{population.total:,} residents | Mortals: {summary['ranks'].get(0, 0):,} | Enslaved: {summary['statuses'].get('Enslaved', 0):,}",
-                 'Gu Masters: ' + ' | '.join(f"Rank {rank}: {summary['ranks'].get(rank, 0):,}" for rank in (1, 2, 3)),
+                 'Gu Masters: ' + ' | '.join(f"Rank {rank}: {summary['ranks'].get(rank, 0):,}" for rank in (1, 2, 3, 4, 5)),
                  f"Food: {summary['food']:,} rations in reserve | Harvest {summary['harvest']:,}/day | Need {summary['consumption']:,}/day",
                  f"Normal {market.specialty} exports: {summary['normal_output']:,} units/day" if market.specialty != 'Food path' else 'Food exports: surplus after households and the 90-day granary (1 unit = 1 ration)',
                  f"{market.product['item']}: {market.actual_production_label()}",
@@ -659,6 +672,10 @@ class Game(PrimevalWallet, DailyPlanner):
         share = summary['awakened_clansmen'] / max(1, summary['eligible_clansmen'])
         lines.insert(3, f"Awakened clan-surname adults: {summary['awakened_clansmen']:,}/{summary['eligible_clansmen']:,} ({share:.1%})")
         lines.insert(3, f"Military: {summary['jobs'].get('Militia soldier', 0):,} militia + {summary['jobs'].get('Gu guard', 0):,} Gu guards | Retired mortals: {summary['jobs'].get('Retired', 0):,}")
+        careers = population.cultivators.values()
+        lines.insert(4,f"Personal savings {sum(r['wallet'] for r in careers):,.2f} stones · "
+                     f"Private Gu {sum(bool(r['private']) for r in careers)} · "
+                     f"Market journeys {sum(r['home_at']>self.loc_sys.economy_time for r in careers)}")
         overview = ttk.Label(panel, text='\n'.join(lines), wraplength=900, justify='left', padding=10)
         overview.pack(fill='x')
         overview.bind('<Configure>', lambda event: overview.configure(wraplength=max(300, event.width - 25)))
@@ -685,12 +702,25 @@ class Game(PrimevalWallet, DailyPlanner):
                 self.loc_sys.collection_list.selection_set(names.index(tribe['name']))
                 self.loc_sys.show_production()
                 self.loc_sys.village_view.select_resident(person['serial'])
+        @time_action
+        def spar(owner):
+            from resident_life import challenge
+            person = selected_resident[0]
+            if not person:
+                return
+            result = challenge(owner,tribe,person['serial'])
+            if panel.winfo_exists():
+                describe(population.resident(person['serial']))
+                detail.set(result+'\n'+detail.get())
+        practice = ttk.Button(search,text='Spar · 1h',command=lambda:spar(self),state='disabled')
+        practice.pack(side='right')
         locate = ttk.Button(search,text='View duty',command=locate_resident,state='disabled')
         locate.pack(side='right',padx=5)
         def describe(person):
             selected_resident[0] = person
             here = any(t is tribe for t in self.loc_sys.tiles_col.get(self.cur_loc,()))
             locate.configure(state='normal' if person and here else 'disabled')
+            practice.configure(state='normal' if person and person['rank'] and here else 'disabled')
             if person is None:
                 detail.set('No living resident with that ID in this village.')
                 visit.configure(state='disabled')
@@ -701,6 +731,9 @@ class Game(PrimevalWallet, DailyPlanner):
                 detail.set(detail.get()+'\nGu: '+'; '.join(f"R{w['rank']} {w['rarity']} {w['name']} ({'hungry' if w['hungry'] else 'fed'}) — {w['amount']} unit of {w['food']} / {w['interval_hours']}h" for w in person['gu']))
             elif person['rank']:
                 detail.set(detail.get()+'\nNo living Gu. Replacement requires clan materials and household savings.')
+            if person['rank']:
+                from resident_life import describe as describe_life
+                detail.set(detail.get()+'\n'+describe_life(population,person,int(self.loc_sys.economy_time)))
             office = BY_ROLE.get(person['job'])
             visit.configure(state='normal' if office else 'disabled',
                             command=lambda: self.visit_clan_office(tribe, office.place) if office else None)
@@ -765,9 +798,7 @@ class Game(PrimevalWallet, DailyPlanner):
             self.output.insert(tk.END, obstruction+'\n')
             return
         if self.cue >= self.acr:
-            self.cue -= self.acr
-            self.rea += 1
-            sync_cultivation(self)
+            breakthrough(self)
             self.output.insert(tk.END, f'You reach {self.step}, {STAGES[stage_of(self.rea)]}.\n')
         else:
             self.output.insert(tk.END, f'Your aperture needs {self.acr} nurture progress; you have {self.cue:.1f}.\n')
@@ -1332,7 +1363,14 @@ class Game(PrimevalWallet, DailyPlanner):
             cancel_timer(wheel_job)
             wheel_job = text.after(8,flush_wheel)
             return 'break'
-        picker.bind('<<ComboboxSelected>>',lambda event:schedule_draw(force=True) if chunked else draw())
+        def mode_changed(event):
+            # Lay out the new legend before measuring the render target.
+            caption.config(text=scale+legend(mode.get()))
+            if chunked:
+                schedule_draw(force=True)
+            else:
+                draw()
+        picker.bind('<<ComboboxSelected>>',mode_changed)
         text.bind('<Button-1>',inspect)
         zoom.callback = lambda size:schedule_draw(force=True) if chunked else draw()
         if chunked:
@@ -1393,6 +1431,9 @@ class Game(PrimevalWallet, DailyPlanner):
             for tribe in self.loc_sys.tiles_col.get((row,col),[]):
                 market = tribe['market']
                 lines.append(f"{tribe['name']}: {market.population.total:,} residents | {market.primeval_stones:g} primeval stones | Gu owned {market.resident_gu.summary()['owned']:,}")
+                travelling = sum(r['home_at']>self.loc_sys.economy_time for r in market.population.cultivators.values())
+                if travelling:
+                    lines.append(f'{travelling} residents on market journeys')
                 shortage = [(name,need-market.goods.get(name,{}).get('amount',0)) for name,need in market.demand(14).items()
                             if need > market.goods.get(name,{}).get('amount',0)]
                 if shortage:

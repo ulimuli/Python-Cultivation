@@ -187,7 +187,8 @@ class ResidentGu:
             return []
         office = cohort.job in BY_ROLE
         main = 'attack' if cohort.job in ('Gu guard', 'Academy student') or office else 'work'
-        result = [(main, self.market.specialty, cohort.rank, 'Common')]
+        # A senior cultivator still has to work with locally supplied Gu.
+        result = [(main, self.market.specialty, min(cohort.rank,3), 'Common')]
         if cohort.job != 'Academy student':
             result.append(('defense', self.market.specialty, min(cohort.rank,2), 'Common'))
         if office or cohort.rank >= 2 and cohort.job == 'Gu guard':
@@ -859,6 +860,7 @@ class ResidentGu:
                 terms = self.templates[b['template']]
                 worms.append(dict(id=f'{self.population.seed}/{serial}/gu/{b["slot"]}/{b["generation"]}', slot=b['slot'],
                                   name=f'{b["path"]} {terms["name"]}', rank=b['rank'], rarity=b['rarity'],
+                                    path=b['path'],template=b['template'],
                                   food=self.material_name(b), amount=terms['amount'],
                                   interval_hours=terms['interval_hours'], hungry=b['missed_since'] is not None))
         return worms

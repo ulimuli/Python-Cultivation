@@ -1,4 +1,5 @@
 import copy
+import employment
 from concurrent.futures import CancelledError
 import gzip
 import json
@@ -28,7 +29,7 @@ def headless_game(chunked=True):
     for key, value in dict(renting=None, ctr=0, working=None, ct=0, fmw=None,
                            ttt=0, ch_plc=None, ch_col='', cur_plc='', cur_col='',
                            place='Settlement', place_nr=2, trv_r_time=0,
-                           economy_time=0, primeval_stones=10).items():
+                           economy_time=0, primeval_stones=10, employment=employment.initial()).items():
         setattr(local, key, value)
     local.game = game
     local.tiles_col = {}
@@ -75,7 +76,8 @@ class ChunkSaveTests(unittest.TestCase):
         with patch.object(ChunkTerrain, '__iter__', side_effect=AssertionError('whole world iteration')):
             data = capture(game)
             self.assertEqual(data['world_generation'], 7)
-            self.assertEqual(data['version'], 18)
+            from saves import SAVE_VERSION
+            self.assertEqual(data['version'], SAVE_VERSION)
             self.assertEqual(data['terrain'], terrain.descriptor())
             self.assertEqual(validate(data), data)
             other = headless_game()

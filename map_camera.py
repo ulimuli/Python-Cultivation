@@ -57,6 +57,10 @@ class CameraZoom(MapZoom):
         if not getattr(terrain,'is_chunked',False):
             self.set_level(self.level+steps,(event.x,event.y))
             return 'break'
+        # A queued resize would move the anchor between the wheel event and
+        # its callback. The zoom operation already recomputes the panel size.
+        if getattr(self.game,'_map_resize_job',None) is not None:
+            self.game.cancel_map_resize()
         self._wheel_level = (self.level if self._wheel_level is None else self._wheel_level)+steps
         self._wheel_pointer = event.x,event.y
         if self._wheel_job is not None: self.text.after_cancel(self._wheel_job)

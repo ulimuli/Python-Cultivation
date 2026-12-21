@@ -119,7 +119,7 @@ retain their separate, compressed ownership ledger and communal household upkeep
 
 ## Saving, performance and references
 
-Save format 18 restores current ledgers directly. Earlier save formats are unsupported.
+Save format 22 restores current ledgers directly. Earlier save formats are unsupported.
 
 Residents and their personal Gu stay in compressed ID ranges; preparing a large
 city does not allocate one Python object per person. Work scales with villages,

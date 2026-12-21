@@ -75,7 +75,7 @@ changes, arrivals, completions and existing events. Hourly fields are compatibil
 views; quarter-hour assignments execute at their actual boundaries. Population
 compression and complete world settlement remain in use.
 
-Save format **21** includes routines, month assignments, custom presets, pending
+Save format **22** includes routines, month assignments, custom presets, pending
 actions, employment claims, active completion timestamps and tutorial counters.
 Loading stays paused and does not
 repeat a completed reward. Older save formats are intentionally unsupported.

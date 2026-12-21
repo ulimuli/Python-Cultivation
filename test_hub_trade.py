@@ -169,6 +169,8 @@ class WorldIntegrationTests(unittest.TestCase):
                 game.window(False)
             game.root.withdraw()
             game.loc_sys.ensure_collections()
+            # No frontier records exist on a lazy generation-3 map.
+            game.wild=None
             data=validate(capture(game))
             self.assertEqual(data['caravans']['version'],1)
             self.assertIsNone(game.character)

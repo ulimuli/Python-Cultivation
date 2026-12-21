@@ -1,6 +1,6 @@
 # Gu catalogue and supply
 
-The catalogue contains 199 named Gu, plus 144 procedural habitat specimens.
+The catalogue contains 205 named Gu, plus 144 procedural habitat specimens.
 The expanded selection adds attack, defense and support options at ranks 1–3
 across all 16 supported paths. Adding names divides existing habitat births
 among more varieties; it does not increase total production or create stock.
@@ -23,11 +23,12 @@ The [novel Gu index](https://sagaofgu.com/gu/) was used to check named examples.
 {"id":"moonlight","name":"Moonlight Gu","rank":1,"path":"Light path","rarity":"Common","combat_buff":90}
 ```
 
-Use `combat_multiplier` instead of `combat_buff` for a multiplier, such as the
-Liquor Worm's `1.5`. Every Gu uses these two combat effects. Readied attack and
-defense bonuses add to body strength, then support multipliers apply. Activation
-costs actual primeval essence; hungry or unrefined Gu cannot contribute. Copies
-in the same combat slot replace one another rather than stacking.
+The catalogue stores a base power or multiplier. `stat_registry.profile`
+determines the mechanical role and activation method. Attack, Defense, linked
+support and Focus have separate effects. Boar Gu train the body outside combat.
+Liquor Worm refines essence instead of adding attack. Only refined, fed Gu
+within the control limit can contribute. Run `python audit_gu.py` to see
+all 349 definitions and 1,403 legal rank variants, including upgrades.
 
 Shared `defaults` supply price, activation cost, feeding intervals, refinement
 and upgrades. Override only what differs: `price`, `essence`, `feed_hours`,
@@ -87,6 +88,6 @@ See [EARLY_GAME.md](EARLY_GAME.md) for the first-year sequence.
 
 Upgrades still consume matching materials one rank higher, plus stones and
 essence. Fusion consumes its actual input Gu. Mortal upgrades end at Rank 5;
-Rank 4+ materials still await special resource points.
+Seek higher-rank materials at wilderness deposits.
 
-Save format 18 restores current ledgers directly. Earlier save formats are unsupported.
+Save format 22 restores current ledgers directly. Earlier save formats are unsupported.

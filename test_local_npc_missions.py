@@ -1,6 +1,7 @@
 """Exact NPC hall/site/hall travel, physical work and escrow settlement."""
 import copy
 import unittest
+from test_mission_hall import resident_funds
 from unittest.mock import patch
 
 from economy import resource
@@ -43,7 +44,7 @@ class LocalNpcMissionTests(unittest.TestCase):
         game, key, tribe, ident, task, before = claim()
         hall = game.missions.hall
         village = game.teams.villages[key]
-        household = tribe['market'].population.household_stones
+        household = resident_funds(tribe['market'].population)
         security = village['security']
         self.assertEqual(task['start_at'], 0)
         self.assertGreaterEqual(task['work_start'], 60)
@@ -57,7 +58,7 @@ class LocalNpcMissionTests(unittest.TestCase):
         self.assertTrue(task['work_done'] and task['work_success'])
         self.assertGreater(village['security'], security)
         effect = village['security']
-        self.assertEqual(tribe['market'].population.household_stones, household)
+        self.assertEqual(resident_funds(tribe['market'].population), household)
         self.assertTrue(set(task['members']).issubset(game.teams.busy_ids(key)))
         hall.advance_local(task['return_at']-1)
         self.assertIn(ident, village['tasks'])
@@ -65,7 +66,7 @@ class LocalNpcMissionTests(unittest.TestCase):
         self.assertEqual(funds(game), before)
         hall.advance_local(task['return_at'])
         self.assertNotIn(ident, village['tasks'])
-        self.assertEqual(tribe['market'].population.household_stones, household+task['escrow'])
+        self.assertEqual(resident_funds(tribe['market'].population), household+task['escrow'])
         self.assertEqual(village['history'][-1]['paid'], task['escrow'])
         occupied = game.teams.assigned_workers(key, 1)
         for serial in task['members']:
@@ -75,9 +76,9 @@ class LocalNpcMissionTests(unittest.TestCase):
         self.assertEqual(village['security'], effect)
         self.assertEqual(funds(game), before)
         self.assertIsNone(hall.next_local_event())
-        state = copy.deepcopy((village, tribe['market'].population.household_stones))
+        state = copy.deepcopy((village, resident_funds(tribe['market'].population)))
         hall.advance_local(task['return_at']+10000)
-        self.assertEqual(state, (village, tribe['market'].population.household_stones))
+        self.assertEqual(state, (village, resident_funds(tribe['market'].population)))
 
     def test_provisions_deliver_at_treasury_but_reward_waits_for_hall(self):
         game, key, tribe = hall_game()
@@ -89,20 +90,20 @@ class LocalNpcMissionTests(unittest.TestCase):
         offer = next(o for o in hall.available(key) if o['kind'] == 'provisions')
         group = game.teams._choose(key, 'Mortal')
         total_food = market.population.food+market.goods[food]['amount']
-        household = market.population.household_stones
+        household = resident_funds(market.population)
         self.assertTrue(hall._claim(key, offer, group, 0))
         ident, task = next(iter(game.teams.villages[key]['tasks'].items()))
         self.assertEqual(total_food, market.population.food+market.goods[food]['amount']+task['cargo'])
         hall.advance_local(task['work_end'])
         self.assertEqual(task['cargo'], 0)
         self.assertEqual(total_food, market.population.food+market.goods[food]['amount'])
-        self.assertEqual(market.population.household_stones, household)
+        self.assertEqual(resident_funds(market.population), household)
         self.assertIn(ident, game.teams.villages[key]['tasks'])
         game.loc_sys.economy_time = task['work_end']
         data, villages = hall_snapshot(game)
         validate_hall(data, villages)
         hall.advance_local(task['return_at'])
-        self.assertEqual(market.population.household_stones, household+offer['reward'])
+        self.assertEqual(resident_funds(market.population), household+offer['reward'])
 
     def test_captured_gu_is_carried_back_and_enters_stock_only_at_the_hall(self):
         game, key, tribe = hall_game()
@@ -174,10 +175,10 @@ class LocalNpcMissionTests(unittest.TestCase):
         other.missions.restore(data['missions'])
         other.teams.restore(data['teams'])
         self.assertEqual(other.missions.hall.next_local_event(), task['return_at'])
-        household = other_tribe['market'].population.household_stones
+        household = resident_funds(other_tribe['market'].population)
         security = other.teams.villages[key]['security']
         other.missions.hall.advance_local(task['return_at'])
-        self.assertEqual(other_tribe['market'].population.household_stones, household+task['escrow'])
+        self.assertEqual(resident_funds(other_tribe['market'].population), household+task['escrow'])
         self.assertEqual(other.teams.villages[key]['security'], security)
         self.assertIsNone(other.missions.hall.next_local_event())
 
@@ -204,13 +205,13 @@ class LocalNpcMissionTests(unittest.TestCase):
             del task[field]
         hall = game.missions.hall
         self.assertIsNone(hall.next_local_event())
-        household = tribe['market'].population.household_stones
+        household = resident_funds(tribe['market'].population)
         self.assertTrue(hall._finish(key, ident, task, task['finish_day']))
-        self.assertEqual(tribe['market'].population.household_stones, household+task['escrow'])
+        self.assertEqual(resident_funds(tribe['market'].population), household+task['escrow'])
         self.assertNotIn('local_mission_version', game.teams.villages[key]['history'][-1])
         self.assertEqual(funds(game), before)
         hall.advance_local(task['finish_day']*86400+10000)
-        self.assertEqual(tribe['market'].population.household_stones, household+task['escrow'])
+        self.assertEqual(resident_funds(tribe['market'].population), household+task['escrow'])
 
 
 if __name__ == '__main__':

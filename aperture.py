@@ -1,11 +1,44 @@
 """A finite primeval sea, separate from the progress of nurturing its wall."""
 import math
 
-from cultivation import aptitude, add_progress, rank_of, stage_of, STAGES, WALLS, ESSENCE
+from cultivation import realm, aptitude, add_progress, rank_of, stage_of, STAGES, WALLS, ESSENCE
 
 
 def initial(game, awakened=True):
-    return {'awakened': awakened, 'essence': float(aptitude(game)) if awakened else 0.0}
+    return {'awakened': awakened, 'reserves': {}, 'essence': float(aptitude(game)) if awakened else 0.0}
+
+
+def residual_volume(game):
+    return sum(game.aperture.get('reserves', {}).values())
+
+
+def residual_energy(game):
+    return sum(volume*realm(int(key[1:])).quality for key,volume in
+               game.aperture.get('reserves', {}).items()) / realm(game.rea).quality
+
+
+def drain_reserves(game, amount):
+    # Oldest first frees the most space for natural recovery.
+    reserves = game.aperture.get('reserves', {})
+    for key in sorted(reserves):
+        if amount <= 0:
+            break
+        factor = realm(int(key[1:])).quality / realm(game.rea).quality
+        used = min(reserves[key], amount/factor)
+        amount -= used*factor
+        reserves[key] -= used
+        if reserves[key] < 1e-10:
+            del reserves[key]
+    return max(0.0,amount)
+
+
+def composition(game):
+    parts = [(realm(int(key[1:])).essence,volume)
+             for key,volume in sorted(game.aperture.get('reserves', {}).items())]
+    parts.append((realm(game.rea).essence,game.aperture['essence']))
+    if hasattr(game,'gu') and game.gu.state['enriched']:
+        parts.append((realm(game.rea+1).essence,game.gu.state['enriched']))
+    return ' · '.join(f'{name} {volume:.4g}%' for name,volume in parts if volume)
 
 
 def recovery(game):
@@ -29,13 +62,25 @@ def advance(game, seconds, plan, start_hour=0):
     speed = game.bls*total_capacity/6000
     if gu and gu.now < gu.state['strain_until']: speed = 0
     def span(hours, cultivating):
+        reserves = state.get('reserves', {})
+        if cultivating and speed > 0 and reserves:
+            for key in sorted(reserves):
+                factor = realm(int(key[1:])).quality / realm(game.rea).quality
+                active = min(hours,reserves[key]/8,max(0,game.acr-game.cue)/(speed*factor))
+                if not active:
+                    break
+                drain_reserves(game,active*8*factor)
+                add_progress(game,active*speed*factor)
+                state['essence'] = min(total_capacity-enriched['enriched']-residual_volume(game),
+                                       state['essence']+regen*active)
+                hours -= active
         if cultivating and speed > 0 and game.cue < game.acr and enriched['enriched'] > 0:
             active = min(hours,enriched['enriched']/8,(game.acr-game.cue)/(speed*2))
             enriched['enriched'] = max(0,enriched['enriched']-8*active)
             add_progress(game,speed*2*active)
-            game.aperture['essence'] = min(total_capacity-enriched['enriched'],game.aperture['essence']+regen*active)
+            game.aperture['essence'] = min(total_capacity-enriched['enriched']-residual_volume(game),game.aperture['essence']+regen*active)
             hours -= active
-        capacity = total_capacity-enriched['enriched']
+        capacity = total_capacity-enriched['enriched']-residual_volume(game)
         sea = state['essence']
         if not cultivating or game.cue >= game.acr or speed <= 0:
             state['essence'] = min(capacity, sea+regen*hours)
@@ -61,14 +106,14 @@ def advance(game, seconds, plan, start_hour=0):
     days = int(days)
     while days:
         if game.cue >= game.acr:
-            state['essence'] = min(total_capacity-enriched['enriched'], state['essence']+regen*(days*24+remainder/3600))
+            state['essence'] = min(total_capacity-enriched['enriched']-residual_volume(game), state['essence']+regen*(days*24+remainder/3600))
             return
         before_sea, before_cue, before_enriched = state['essence'], game.cue, enriched['enriched']
         for category in plan:
             span(1, category == 0)
         days -= 1
         gained = game.cue-before_cue
-        if days and abs(state['essence']-before_sea) < 1e-9 and abs(enriched['enriched']-before_enriched) < 1e-9:
+        if days and not state.get('reserves') and abs(state['essence']-before_sea) < 1e-9 and abs(enriched['enriched']-before_enriched) < 1e-9:
             if gained <= 0:
                 days = 0
             else:
@@ -97,7 +142,7 @@ def action(game, kind):
         game.academy['rested'] += 1
         return f"Rested for one hour: recovered {game.aperture['essence']-before:.1f} percentage points of essence."
     if kind == 'stone':
-        capacity = aptitude(game)-(game.gu.state['enriched'] if hasattr(game,'gu') else 0)
+        capacity = aptitude(game)-residual_volume(game)-(game.gu.state['enriched'] if hasattr(game,'gu') else 0)
         if game.aperture['essence'] >= capacity-1e-9:
             return 'The primeval sea is already at its aptitude limit. No stone consumed.'
         if game.loc_sys.primeval_stones < 1:
@@ -128,7 +173,7 @@ def action(game, kind):
 def drawing(game, columns=55, rows=19):
     """A cross-section in characters; the sea height uses aperture percentages."""
     capacity = aptitude(game) if game.aperture['awakened'] else 0
-    ordinary = game.aperture['essence'] if game.aperture['awakened'] else 0
+    ordinary = game.aperture['essence']+residual_volume(game) if game.aperture['awakened'] else 0
     stronger = game.gu.state['enriched'] if hasattr(game,'gu') and game.aperture['awakened'] else 0
     level = ordinary+stronger
     rx, ry = (columns-1)/2, (rows-1)/2

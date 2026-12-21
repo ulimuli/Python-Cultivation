@@ -1,6 +1,6 @@
 """Compact disk rows; the game's canonical save dictionaries stay unchanged.
 
-Only population cohorts and resident Gu bands use positional rows. A shared
+Cohorts, resident careers and Gu bands use positional rows. A shared
 symbol table avoids repeating their job, path and template names. Encoding
 visits the existing snapshot and creates one row at a time; decoding replaces
 those rows in place before the usual save validator inspects the world.
@@ -9,8 +9,8 @@ import json
 
 
 FORMAT_MARKER = '__cultivation_disk__'
-CODEC_VERSION = 1
-CANONICAL_VERSION = 21
+CODEC_VERSION = 2
+CANONICAL_VERSION = 22
 MAX_ROWS = 100_000
 MAX_TOTAL_ROWS = 12_000_000
 MAX_SETTLEMENTS = 100_000
@@ -18,6 +18,9 @@ MAX_SYMBOLS = 4096
 COHORT_FIELDS = ('first','count','born','status','job','rank','mortality')
 BAND_FIELDS = ('first','count','slot','template','path','rank','rarity',
                'next_feed','missed_since','dead','generation')
+CAREER_FIELDS = ('serial','aptitude','level','motive','cue','at','hurt','completed',
+                 'failed','earned','merit','spent','role','cargo','sales','return_at',
+                 'wallet','rations','private','feed','next_meal','refined','trip','home_at','retired')
 COHORT_SYMBOLS = (3,4)
 BAND_SYMBOLS = (3,4,6)
 COHORT_KEYS = frozenset(COHORT_FIELDS)
@@ -84,6 +87,30 @@ def _pack(row, fields, coded, symbols):
     return values
 
 
+def _career(pair):
+    key,row = pair
+    if not isinstance(row,dict) or row.keys()!=set(CAREER_FIELDS)|{'sea'}: _error()
+    sea = row['sea']
+    if (str(row['serial'])!=key or sea.keys()!={'awakened','essence','reserves'}
+            or sea['awakened'] is not True):
+        _error()
+    return [row[k] for k in CAREER_FIELDS]+[sea['essence'],sea['reserves']]
+
+
+def _expand_careers(rows):
+    if not isinstance(rows,list) or len(rows)>MAX_TOTAL_ROWS: _error()
+    result = {}
+    for values in rows:
+        if not isinstance(values,list) or len(values)!=len(CAREER_FIELDS)+2: _error()
+        row = dict(zip(CAREER_FIELDS,values))
+        if type(row['serial']) is not int: _error()
+        key = str(row['serial'])
+        if key in result: _error()
+        row['sea'] = dict(awakened=True,essence=values[-2],reserves=values[-1])
+        result[key] = row
+    return result
+
+
 class _Encoder(json.JSONEncoder):
     def __init__(self, symbols):
         super().__init__(ensure_ascii=False,allow_nan=False,separators=(',',':'))
@@ -101,6 +128,8 @@ class _Encoder(json.JSONEncoder):
             result['population'] = _View(value['population'],'population')
             result['market'] = _View(value['market'],'market')
         elif kind == 'population':
+            if 'cultivators' in value:
+                result['cultivators'] = _Rows(value['cultivators'].items(),_career)
             result['cohorts'] = _Rows(value['cohorts'],lambda row:_pack(row,COHORT_FIELDS,COHORT_SYMBOLS,self.symbols))
         elif kind == 'market':
             result['resident_gu'] = _View(value['resident_gu'],'resident_gu')
@@ -151,7 +180,7 @@ def _unpack(row, fields, coded, symbols):
         _integer(row[index],0,len(symbols)-1)
     if fields is COHORT_FIELDS:
         _integer(row[0]); _integer(row[1],1); _integer(row[2],-36_000)
-        _integer(row[5],0,3); _integer(row[6],0,999)
+        _integer(row[5],0,5); _integer(row[6],0,999)
     else:
         _integer(row[0]); _integer(row[1],1); _integer(row[2],0,2)
         _integer(row[5],1,3); _integer(row[7],1); _integer(row[10])
@@ -178,6 +207,8 @@ def decode_disk(data, *, checkpoint=None):
         _error()
     state = data['state']
     for population,gu in _entries(state,checkpoint):
+        if 'cultivators' in population:
+            population['cultivators'] = _expand_careers(population['cultivators'])
         for rows,fields,coded in ((population['cohorts'],COHORT_FIELDS,COHORT_SYMBOLS),
                                   (gu['bands'],BAND_FIELDS,BAND_SYMBOLS)):
             for index,row in enumerate(rows):

@@ -4,6 +4,8 @@ from animals import ANIMALS
 from simulation_time import time_action
 from wild_actions import POINTS, health, order
 from wilderness import TITLES, SITES
+from resource_registry import material, capacity, renewal
+from roaming_masters import load, capacity as pack_capacity
 
 
 def pins(view):
@@ -11,6 +13,22 @@ def pins(view):
     if not world or view.life.key not in world['districts']:
         return
     d = world['districts'][view.life.key]
+    month_day = (view.local.economy_time/86400)%30
+    for slot,sign in (('captain',1),('outsider',-1)):
+        actor = d[slot]
+        if not actor['alive'] or actor['trip']=='Village':
+            continue
+        day = month_day-(actor['departure'] or 0)
+        distance = 320
+        if actor['trip']=='Village road':
+            distance = max(125,320-96*day)
+        elif actor['trip']=='City road':
+            distance = 125+100*(day-4)
+        elif actor['trip']=='Returning':
+            start = actor['travel_days']-3
+            distance = 125+65*(day-start) if start==4 else 425-35*(day-start)
+        view.pin((sign*int(distance),sign*92),'P' if sign==1 else 'R','#88d1ff' if sign==1 else '#f7cd76',
+                 f"{actor['name']} · {actor['trip']}",'wild',slot)
     for ident,p in d['packs'].items():
         if p['count']:
             view.pin(p['coord'],str(p['rank']),'#fa9969',
@@ -33,10 +51,13 @@ def show(local,target=None,result=''):
     frame = local._local_panel('Wilderness')
     local._wild_selection = (target,result)
     options = {None:'District · council and scouting'}
+    for slot in ('captain','outsider'):
+        actor = d[slot]
+        options[slot] = f"{actor['role']} · {actor['name']}"
     for ident,p in d['packs'].items():
         options[ident] = ('★ ' if ident==d['bounty'] else '')+ident+' '+ANIMALS[ident].name+' × '+str(p['count'])
     for i,s in enumerate(d['sites']):
-        options[i] = f"R{s['rank']} {SITES[s['kind']][0]} · {s['stock']}/30"
+        options[i] = f"R{s['rank']} {SITES[s['kind']][0]} · {s['stock']}/{capacity(s)}"
     chooser = ttk.Combobox(frame,state='readonly',values=list(options.values()),width=25)
     chooser.pack(fill='x',pady=3)
     chooser.current(list(options).index(target))
@@ -63,7 +84,7 @@ def show(local,target=None,result=''):
     def button(label,action,formation='Balanced'):
         ttk.Button(buttons,text=label,command=lambda:execute(local,action,formation)).pack(fill='x')
     if world['dead']:
-        lines.append('You died. Load a save or start a new life.')
+        lines.append('Your life ended. Open Character to continue.')
     elif target is None:
         if d['bounty']:
             lines.append('★ Hunt the leader · '+options[d['bounty']])
@@ -72,8 +93,13 @@ def show(local,target=None,result=''):
             lines.append(f"Border conflict · {d['war']} months remaining")
         lines.append('Border rival · '+str(d['neighbor'] or 'None'))
         for actor in (d['captain'],d['outsider']):
-            status = 'Dead' if not actor['alive'] else 'Wounded' if actor['hurt']>world['month'] else 'Ready'
-            lines.append(f"{actor['role']} · {actor['name']} R{actor['rank']} · {actor['motive']} · {status} · "+game.gu.data['worms'][actor['gu']]['name'])
+            status = 'Departed' if actor['goal']=='Joined the player' else 'Dead' if not actor['alive'] else 'Wounded' if actor['hurt']>world['month'] else actor['trip']
+            from cultivation import realm
+            lines.append(f"{actor['role']} · {actor['name']} R{actor['rank']} · {actor['motive']} · {status} · "+('Gu lost' if actor['starved'] else game.gu.data['worms'][actor['gu']]['name']))
+            lines.append(f"Age {actor['age']} · {realm(actor['level']).essence} · {actor['goal']}")
+        rival = d['outsider']
+        if rival['alive'] and rival['hurt']<=world['month'] and rival['trip']=='Field':
+            button(f"Challenge rival · risk {5*rival['rank']} stones",'contest')
         lines.extend(d['report'])
         if d['secret']==0:
             button(f"Scout · 4h · {d['scouts']} traces",'scout')
@@ -82,16 +108,32 @@ def show(local,target=None,result=''):
             lines.append('Inheritance · choose one reward.')
             button('Take '+game.gu.data['worms'][worm]['name'],'worm')
             button('Take 8 stones and feed','stores')
+            from mortal_life import opportunity
+            choice,label = opportunity(d)
+            if choice and game.character:
+                button(label,choice)
         else:
             lines.append('Inheritance claimed.')
         if d['pressure']:
             button('Guard the road · 6h','watch')
         for side in ('Defense','Expansion'):
             button('Back '+side+' · 5 stones',side)
+    elif target in ('captain','outsider'):
+        actor = d[target]
+        destination = local.caravans.assignments.get(key,key) if actor['trip']=='City road' else key
+        lines.extend([actor['name']+' · '+(actor['trip'] if actor['alive'] else 'Absent'),
+                      f"District · {destination.split(':',1)[1]}",
+                      f"Rations {actor['rations']} · Gu feed {actor['food']} · {actor['stones']:.2f} stones",
+                      f"Pack {load(actor)}/{pack_capacity(actor)} · Bounty due {actor['bounty']}"])
+        lines.extend(f"{i['amount']} × {i['item']}" for i in actor['cargo'])
+        lines.extend(note for note in d['report'] if actor['name'] in note)
+        if target=='outsider' and actor['trip']=='Field' and actor['alive'] and actor['hurt']<=world['month']:
+            button(f"Challenge rival · risk {5*actor['rank']} stones",'contest')
     elif isinstance(target,int):
         s = d['sites'][target]
         lines.extend([f"Controlled by {s['owner']}",SITES[s['kind']][1] or 'Primeval stones',
-                      f"Monthly recovery +{7-s['rank']} · capacity 30"])
+                      f"{material(s)} · {s['rarity']}",
+                      f"Recovers {renewal(s)[0]} every {renewal(s)[1]} mo · capacity {capacity(s)}" ])
         button('Gather up to 3 · 1h + travel','gather')
     else:
         p,a = d['packs'][target],ANIMALS[target]

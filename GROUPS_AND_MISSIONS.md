@@ -13,7 +13,7 @@ deliveries move actual food into the granary. Guards improve decaying route
 security. Escort groups accompany a real caravan and receive its reserved wage.
 Dead or starving teammates can cause failure; unspent rewards and recoverable
 materials return to their owner. Completing a player group contract splits the
-total reward between the player and the teammates' household account.
+total reward between the player and participating teammates. Each resident receives a personal share.
 
 New academy students use **Journal** to form a real five-person study group and
 complete a supervised wolf-trail patrol. After debriefing, students can take

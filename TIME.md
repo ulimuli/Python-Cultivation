@@ -86,7 +86,7 @@ crowd query is allowed to finish instead of being canceled on every pulse. Cheap
 player and mission-route overlays continue to reproject. Population size never
 changes the number of independent clock jobs.
 
-Speed, wall-clock timers and derived queues are runtime state. Format 21 saves
+Speed, wall-clock timers and derived queues are runtime state. Format 22 saves
 preserve calendar values, elapsed time, deadlines, wallets, Gu and mission phases.
 Loading always resumes paused.
 

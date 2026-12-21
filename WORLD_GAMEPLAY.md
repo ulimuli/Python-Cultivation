@@ -155,7 +155,7 @@ taxes, yields and security bonuses are adjustable game values, not canonical fig
 
 ## Saves and extension points
 
-Save format 18 restores current ledgers directly. Earlier save formats are unsupported.
+Save format 22 restores current ledgers directly. Earlier save formats are unsupported.
 
 New academy students learn Gu handling before graduating. Patrols and escorts
 require a usable readied combat Gu once the player has entered

@@ -588,6 +588,8 @@ class HubTrade:
                 profitable = self._profitable_quantity(shipment,market,home,name,limit)
                 quantity = self._buy_resource(shipment,market,name,min(limit,max(min(shortage,limit),profitable)))
                 shipment['bought'] += quantity
+        from resident_life import sell_to_convoy
+        sell_to_convoy(market,home,shipment,self.day*DAY)
         home_stock = game.gu.state['markets'][shipment['source']]['stock']
         specimens = [ident for ident,definition,_ in self._active_gu_entries(game.gu,record)
                      if record['stock'][ident] > 1 and record['hungry_since'].get(ident) is None
@@ -655,6 +657,7 @@ class HubTrade:
             returned_value = money(returned_value+accepted*gu_price(home,ident,self.local.game.gu.data['worms'][ident])*.8)
             stock[ident] += accepted; shipment['gu_cargo'][ident] -= accepted
         shipment['returned_value'] = returned_value
+        shipment['quantity'] = sum(shipment['cargo'].values())
         if any(shipment['cargo'].values()) or any(shipment['gu_cargo'].values()):
             shipment['arrival_day'] = self.day+1
             return

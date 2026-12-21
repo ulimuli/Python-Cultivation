@@ -119,7 +119,8 @@ class AperturePanel(ttk.Frame):
         rank, stage = rank_of(g.rea), stage_of(g.rea)
         mortal = rank <= 5
         capacity = aptitude(g) if awake else 0
-        ordinary = float(g.aperture['essence']) if awake and mortal else 0
+        from aperture import residual_volume, composition
+        ordinary = residual_volume(g) + float(g.aperture['essence']) if awake and mortal else 0
         gu = getattr(g, 'gu', None)
         enriched = float(gu.state.get('enriched', 0)) if gu and awake and mortal else 0
         strain = bool(gu and gu.now < gu.state.get('strain_until', 0))
@@ -128,7 +129,7 @@ class AperturePanel(ttk.Frame):
         return (awake, mortal, rank, stage, capacity, ordinary, enriched,
                 float(g.cue), float(g.acr), recovery(g) if awake and mortal else 0,
                 g.loc_sys.primeval_stones, strain, blocked, barrier(g) if awake else '',
-                bool(g.academy.get('journey')),getattr(g, 'aperture_notice', ''))
+                bool(g.academy.get('journey')),composition(g) if awake and mortal else '',getattr(g, 'aperture_notice', ''))
 
     def refresh(self):
         if self._closed:
@@ -138,7 +139,7 @@ class AperturePanel(ttk.Frame):
             return
         self._snapshot = values
         (awake, mortal, rank, stage, capacity, ordinary, enriched, progress, required,
-         regen, stones, strain, blocked, limit, journey, notice) = values
+         regen, stones, strain, blocked, limit, journey, layers, notice) = values
         if (awake,mortal,journey) != self._button_signature:
             for button in self.buttons.values():button.destroy()
             self.buttons.clear()
@@ -155,19 +156,24 @@ class AperturePanel(ttk.Frame):
                      'Mortal cultivation complete', 'Immortal-aperture cultivation is not implemented.')
             caption = 'Immortal apertures require a separate cultivation system.'
         else:
+            from cultivation import pressure
+            energy, price = pressure(self.game.rea)
             total = ordinary + enriched
-            status = ('Wall ready' if progress >= required and not limit else
+            status = ('Mortal peak' if self.game.rea == 20 else 'Wall ready' if progress >= required and not limit else
                       'Breakthrough blocked' if progress >= required and limit else 'Nurturing')
             detail = blocked or (str(limit) if progress >= required and limit else
                                 'Recover from vital Gu backlash.' if strain else
                                 'Resolve your breakthrough to advance.' if progress >= required else
                                 f'{max(0,required-progress):g} progress to the next stage')
+            if energy and not blocked and not (limit and progress >= required):
+                detail += f' · Costs {energy} essence and {price} stones'
             texts = (f'Rank {rank}', STAGES[stage], f'{grade(capacity)} grade', f'{capacity:g}% capacity',
                      f'{total:.1f}%', f'{ESSENCE[rank-1]} essence',
-                     f'{ordinary:.1f}% ordinary · {enriched:.1f}% next-stage' if enriched else '',
+                     layers,
                      f'Recovery +{regen:g} points / h', WALLS[stage],
                      f'{progress:.1f} / {required:g}', status, detail)
-            caption = f'{ESSENCE[rank-1]} primeval sea'
+            from cultivation import realm
+            caption = f'{realm(self.game.rea).essence} · quality ×{realm(self.game.rea).quality:,}'
             for key in ('stone', 'breakthrough'):
                 enabled = not blocked
                 if key == 'stone': enabled &= ordinary + enriched < capacity - 1e-9 and stones >= 1

@@ -40,6 +40,8 @@ def all_stones(game):
         for tribe in tribes:
             market = tribe['market']
             values.extend((market.primeval_stones, market.population.household_stones))
+            values.extend(r['wallet'] for r in market.population.cultivators.values())
+            if market.payroll:values.append(market.payroll['bonus_escrow'])
     for shipment in local.caravans.shipments.values():
         values.extend((shipment['fee'], shipment.get('purse', 0)))
     for village in game.teams.villages.values():
@@ -54,35 +56,22 @@ class FullWorldSimulationTests(unittest.TestCase):
         # Includes the existing hall→site→hall NPC lifecycle and report times.
         # Route indexing is also compared with the original scanning scheduler
         # over complete saved worlds in test_time_cadences, independently of hashes.
-        # Format 17 omits retired player fields and the unused Gu credit. These
-        # schema-specific hashes supplement the unchanged feeding oracles and
-        # the audit's identical before/after complete economic ledger.
+        # Format 22 includes personal wallets. Verified against daily and batched settlement.
         expected = {
-            0:'ef8d1c82b3dddbfe396fcb7f3fc8162591f444c07fc29dc3ce16806d3b4832a9',
-            1:'05ae4374cc61e25e27a506615a29f895cf38b6c9fe12d6d13bcb5ed4bc7e9205',
-            2:'6976f862e8f282a77fd08b17f9ba23526f08ba8ddda25d77c9a5b1eaa0c4b90e',
-            3:'c67ecc9d978f8626a6930d2857664851243746fe6e8b3a4ec9ddfac62b8ca1ec',
-            9:'636a106eb6a2ca564044a14e545ffeb6d4793730876d1e93d2834e8d35e03a17',
-            17:'24f95f5a64bb8fa5c53da97148b1296bfdab3b29894445cb45f9772718c2bb78',
-            35:'90717854946d4628d3ca0caca222e994877368e9cf1aaad4e25060ba759b4ed2',
+            0:'7a793d74348f6016b87dff11569150bf610c2d20b0d07f77cc55c1663633d659',
+            1:'112631e4be5276ee3a8aab431fd21763867e968871b371c8ce618e08dd947986',
+            2:'7a1979902e186f8f03f848f91a5c95b0e44ad0de37335a001502315d66263ca3',
+            3:'b6d4fe22a308d97e68ea365270ba44ba57fd51202514f0bbc87849d7593c00d1',
+            9:'5898e01fb5773a8791ad21f3b136c22e9890be9d9439a4a1f64d61d4f0899de9',
+            17:'64c7203e7e6e0bf56ace6115564af37c55cdad8866d68c8fafe902b9125a4f76',
+            35:'f0e4dbfcfcaa6bc1dcd9cc0966a8b6a1b352ed539f6717e5550ad0d6aa918abf',
         }
         game = complete_world()
         self.assertEqual(getattr(game,'simulation_policy','daily'),'daily')
         for day,digest in expected.items():
             advance(game,day)
             historical=snapshot(game)
-            self.assertEqual(historical['version'],18)
-            historical['version']=17
-            # Keep the original format-17 oracle unchanged. These optional
-            # calendar fields carry no assets or behavior in this daily world.
-            self.assertEqual(historical.pop('simulation_policy'),'daily')
-            for tile in historical['tribes']:
-                for tribe in tile['entries']:
-                    market=tribe['market']
-                    self.assertEqual(market['household_interval'],1)
-                    self.assertEqual(market['household_pantry'],{})
-                    for field in ('household_interval','household_pantry','household_last_trade','household_next_trade'):
-                        del market[field]
+            self.assertEqual(historical['version'],22)
             encoded = json.dumps(historical,sort_keys=True,separators=(',',':')).encode()
             self.assertEqual(hashlib.sha256(encoded).hexdigest(),digest,f'Day {day}')
 

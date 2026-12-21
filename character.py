@@ -1,7 +1,7 @@
 """Character identity and family backgrounds, separate from cultivation stats."""
 import random
 from naming import full_name
-from cultivation import grade
+from cultivation import grade, GRADE_WEIGHTS
 
 GENDERS=('Man','Woman','Nonbinary','Unspecified')
 APPEARANCE={'Hair': ('Black','Brown','White','Red','Blond'),
@@ -25,14 +25,14 @@ def make_character(name, age, gender, appearance, origin, rng=None, aptitude='Ra
     resolved=(rng or random).choice(ORIGINS[:2]) if origin=='Random' else origin
     generator = rng or random
     if aptitude in APTITUDES:
-        chosen = generator.choices(APTITUDES[1:], weights=(5,20,45,30))[0] if aptitude == 'Random' else aptitude
+        chosen = generator.choices(APTITUDES[1:], weights=GRADE_WEIGHTS)[0] if aptitude == 'Random' else aptitude
         low = {'A grade':80, 'B grade':60, 'C grade':40, 'D grade':20}[chosen]
         percent = generator.randint(low, low+19)
     elif type(aptitude) is int and 20 <= aptitude <= 99:
         percent = aptitude
     else:
         raise ValueError('Choose an aptitude grade or Random.')
-    return {'name':name,'age_at_start':age,'gender':gender,'appearance':dict(appearance),
+    return {'name':name,'age_at_start':age,'lifespan_gained':0,'lifespan_spent':0,'gender':gender,'appearance':dict(appearance),
             'origin':resolved,'origin_choice':origin,'home_clan':None,'home_village':None,
             'aptitude':percent, 'aptitude_choice':aptitude if aptitude in APTITUDES else grade(percent)+' grade'}
 

@@ -57,6 +57,15 @@ def panel(inv):
             labels=[f"Base {base} · Wisdom +{active_view['stats']['capacity']-base}"]
         legend.configure(text=(' · '.join(labels[:3]) or f.source)+'\n'+f.rule)
     stats.bind('<<TreeviewSelect>>',explain)
+    def hover(event):
+        k=stats.identify_row(event.y)
+        if k:
+            f=MASTER.get(k) or DERIVED[k]
+            legend.configure(text=f.source+'\n'+f.rule)
+        else:
+            explain()
+    stats.bind('<Motion>',hover)
+    stats.bind('<Leave>',explain)
     controls=ttk.Frame(gu_page)
     controls.pack(side='bottom',fill='x',pady=3)
     note=ttk.Label(gu_page,wraplength=390)

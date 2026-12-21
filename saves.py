@@ -95,7 +95,7 @@ def validate(data, *, checkpoint=None):
         for key in PLAYER_FIELDS:
             if key not in ('psc','gs','nm','place','step','hours','user_items','character','clans','aperture','academy','daily_schedule'):
                 number(p[key], -100 if key=='rwsi' else -24 if key in ('dft','dsn') else 0)
-        for key, lo, hi in [('second',0,59),('minute',0,59),('hour',0,23),('day',1,30),('month',1,12),('year',0,10**9),('rea',1,24),('rsn',1,4),('selected_group',0,4)]:
+        for key, lo, hi in [('second',0,59),('minute',0,59),('hour',0,23),('day',1,30),('month',1,12),('year',0,10**9),('rea',1,20),('rsn',1,4),('selected_group',0,4)]:
             integer(p[key],lo,hi)
         for key in ('psc','gs','nm','place','step'):
             assert p[key] is None or isinstance(p[key],str)
@@ -103,6 +103,10 @@ def validate(data, *, checkpoint=None):
             from character import make_character, APTITUDES
             c=p['character']
             integer(c['aptitude'],20,99)
+            integer(c.get('started_at',0),0,int(local['economy_time']))
+            integer(c.get('entry_age',c['age_at_start']),15,10**9)
+            integer(c.get('lifespan_gained',0),0,10**9)
+            integer(c.get('lifespan_spent',0),0,100+c.get('lifespan_gained',0))
             assert c['aptitude_choice'] in APTITUDES+('Legacy',)
             if c['aptitude_choice'] not in ('Random', 'Legacy'):
                 from cultivation import grade

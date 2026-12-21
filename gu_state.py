@@ -16,7 +16,13 @@ def validate_gu(data):
     number(state['strength'],0,100); integer(state['strain_until'])
     number(state['enriched'],0,100)
     player = data['player']; capacity = player['character']['aptitude'] if player['character'] else 60
-    assert player['aperture']['essence']+state['enriched'] <= capacity+1e-8
+    from cultivation import realm
+    reserves = player['aperture'].get('reserves', {})
+    assert type(reserves) is dict
+    assert reserves.keys() <= {realm(i).id for i in range(1,player['rea'])}
+    for volume in reserves.values():
+        number(volume,0,capacity)
+    assert player['aperture']['essence']+state['enriched']+sum(reserves.values()) <= capacity+1e-8
     assert state['enriched_level'] is None or state['enriched_level'] == player['rea']+1 and player['rea']%4 != 0
     assert not state['enriched'] or state['enriched_level'] == player['rea']+1
     assert player['aperture']['awakened'] or not state['worms'] and not state['enriched'] and not state['strength']

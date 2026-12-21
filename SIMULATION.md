@@ -197,7 +197,7 @@ disjoint ranges, supported fields, accounting totals, market/population time
 agreement, and the village namespace before restoring an active session. Save capture synchronizes active caravan endpoints to the ledger day,
 but does not force every cached settlement to catch up.
 
-Save format 18 restores current ledgers directly. Earlier save formats are unsupported.
+Save format 22 restores current ledgers directly. Earlier save formats are unsupported.
 
 The shared clock divides elapsed time at meals, starvation deadlines, weekly
 academy payments and backlash recovery. Events run at their actual times, so

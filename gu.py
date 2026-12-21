@@ -214,13 +214,18 @@ class GuNetwork:
 
     def essence_cost(self, spec, base=None):
         base = spec['use']['essence'] if base is None else base
-        return max(.05,base/(2**stage_of(self.game.rea)*4**max(0,rank_of(self.game.rea)-spec['rank'])))
+        from cultivation import activation_cost
+        return activation_cost(self.game.rea,spec['rank'],base)
 
     def energy(self):
-        return self.game.aperture['essence']+2*self.state['enriched']
+        from aperture import residual_energy
+        return residual_energy(self.game)+self.game.aperture['essence']+2*self.state['enriched']
 
     def spend(self, amount):
         if self.energy()+1e-9 < amount: return False
+        from aperture import drain_reserves
+        if amount < 0: return False
+        amount = drain_reserves(self.game,amount)
         high = min(self.state['enriched'],amount/2)
         self.state['enriched'] -= high; amount -= high*2
         self.game.aperture['essence'] = max(0,self.game.aperture['essence']-amount)
@@ -240,7 +245,7 @@ class GuNetwork:
         if worm['missed_since'] is not None: return 'Feed this hungry Gu before refinement.'
         if worm['refinement'] >= 100: return 'Its will is already yours.'
         terms = spec['refinement']; cost = self.essence_cost(spec,terms['essence'])
-        if not self.spend(cost): return f'Refinement needs {cost:.1f} points of usable essence. Rest or absorb a stone.'
+        if not self.spend(cost): return f'Refinement needs {cost:.4g} points of usable essence. Rest or absorb a stone.'
         decay = max(0,self.now-worm['last_refined'])/3600*terms['decay_per_hour']
         progress = min(100,max(0,worm['refinement']-decay)+terms['progress']*(1+.15*stage_of(self.game.rea)))
         occupied_time(self.game,3600)
@@ -283,7 +288,7 @@ class GuNetwork:
                 if not record or field.active(self.game) or not 0<field.health(self.game)<100:
                     return 'Healing requires a living, wounded character outside battle.'
             if not self.spend(cost):
-                return f'Activation needs {cost:.1f} points of usable essence.'
+                return f'Activation needs {cost:.4g} points of usable essence.'
             if p.role=='Training':
                 self.state['strength'] = min(100,self.state['strength']+5)
                 effect = f"Permanent body development {self.state['strength']:g}/100."
@@ -386,7 +391,7 @@ class GuNetwork:
             if self.state['worms'][uid]['definition'] not in report['inactive']:
                 self.state['worms'][uid]['uses'] += 1
         if chosen: self.state['school']['used'] = True
-        return True,f"Combat Gu consumed {cost:.1f} essence.",self.estimate_power()
+        return True,f"Combat Gu consumed {cost:.4g} essence.",self.estimate_power()
 
 
     def sell(self, uid):

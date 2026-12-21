@@ -114,8 +114,11 @@ class EconomyTests(unittest.TestCase):
         try:
             # This test isolates market catch-up; physical transport is covered
             # by test_worldplay's closed-panel and save-interrupted trade checks.
+            g.academy['status']='Legacy'
+            g.hours=[2]*24
             g.loc_sys.world_economy = WorldEconomy(42, 2)
             from caravans import CaravanNetwork
+            g.wild=None
             g.loc_sys.tiles_col.clear(); g.gu.state['markets'].clear()
             g.teams.villages.clear(); g.teams.cache.clear()
             g.loc_sys.caravans = CaravanNetwork(g.loc_sys)
@@ -123,7 +126,9 @@ class EconomyTests(unittest.TestCase):
             tribes=loc.ensure_collections()
             self.assertEqual(len({t['market'].specialty for t in tribes}),len(tribes))
             coord=loc.place_coord
-            loc.collection_list.selection_set(0); loc.show_production(); loc.travel()
+            loc.collection_list.selection_set(0); loc.show_production()
+            loc.cur_col=tribes[0]['name']
+            loc.choose_destination('Clan Hall')
             loc.close_inv(); g.dtime(5*3600)
             self.assertEqual(loc.cur_col,tribes[0]['name'])
             g.loc(); g.root.update()
@@ -133,11 +138,13 @@ class EconomyTests(unittest.TestCase):
             m=loc.active_market(); loc.user_coins=10000
             name=resource(m.specialty)['item']; loc.trade_tree.focus(name)
             stock=m.goods[name]['amount']; loc.count_item(1,True)
+            g.player_planner.decision()
             self.assertEqual(m.goods[name]['amount'],stock-1)
             loc.close_inv(); g.loc(); g.root.update()
             self.assertIs(loc.active_market(),m)
             self.assertEqual(m.goods[name]['amount'],stock-1)
-            loc.close_inv(); g.dtime(2*DAY)
+            loc.close_inv(); g.dtime(2*DAY,stop_for_gu=False,stop_for_contract=False)
+            loc.ensure_collections(coord)
             output=m.population.summary()['normal_output']
             self.assertEqual(loc.active_market().goods[name]['amount'],min(m.capacity,stock-1+2*output)-2*m.household_demand().get(name,0))
             loc.update_place('Forest'); loc.col_list_update((1,1)); loc.ensure_collections()

@@ -75,12 +75,11 @@ class MonthlyLifeTests(unittest.TestCase):
         self.assertEqual(local.employment['claims'][key]['units'],int((owed-.25)*1_000_000)*employment.WORK_MONTH)
         self.assertIsNone(local.employment['job'])
 
-    def test_hire_is_a_physical_schedule_order(self):
+    def test_hire_uses_the_village_service_without_street_travel(self):
         g,_=game();g.loc_sys.cur_plc='Home'
         g.plan_action('hire');decision=g.player_planner.decision()
-        self.assertTrue(g.loc_sys.ttt)
-        self.assertIsNone(g.loc_sys.employment['job'])
-        g.dtime(g.loc_sys.trv_r_time)
+        self.assertFalse(g.loc_sys.ttt)
+        self.assertEqual(g.loc_sys.employment['job']['workplace'],'Workplace')
         g.player_planner.decision()
         self.assertIsNotNone(g.loc_sys.employment['job'])
         self.assertFalse(g.daily_schedule['orders'])

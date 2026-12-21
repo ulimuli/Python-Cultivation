@@ -71,7 +71,7 @@ def panel(game, tab_index=0, selected=None):
         from stat_registry import describe
         text = f"{affinity(spec['id'])} · {spec['rarity']} · {describe(spec['id'],spec['rank'])}\n"
         text += f"Feed: {food['item']}, every {spec['feeding']['interval_hours']:g}h. Consumes {spec['feeding']['amount']} unit per meal; {network.resource_count(food):,} carried. "
-        text += f"Activation: {network.essence_cost(spec):.2f} essence; proficiency {worm['practice']}/100."
+        text += f"Activation: {network.essence_cost(spec):.4g} essence; proficiency {worm['practice']}/100."
         if worm['missed_since'] is not None:
             text += f"\nStarvation in {max(0,(worm['missed_since']+spec['feeding']['grace_hours']*3600-network.now)/3600):.1f}h."
         if worm['rank'] < 5:
@@ -110,7 +110,9 @@ def panel(game, tab_index=0, selected=None):
         from stat_registry import describe
         ident=shop.focus()
         if ident in data['worms']:
-            info.set(describe(ident)+' · Feed '+network.food_resource(data['worms'][ident])['item'])
+            spec = data['worms'][ident]
+            info.set(describe(ident)+f" · {network.essence_cost(spec):g} essence · "
+                     f"{network.food_resource(spec)['item']} every {spec['feeding']['interval_hours']}h")
     shop.bind('<<TreeviewSelect>>',shop_detail)
     controls = ttk.Frame(pages[1]); controls.pack(fill='x',pady=4)
     ttk.Button(controls,text='Buy selected Gu',command=lambda:act(lambda:game.plan_action('buy_gu',{'ident':shop.focus()}),1)).pack(side='left',padx=3)

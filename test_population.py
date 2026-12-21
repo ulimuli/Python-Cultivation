@@ -232,6 +232,8 @@ class PopulationIntegrationTests(unittest.TestCase):
         from saves import capture, validate, SaveError
         from map_modes import WorldEconomy
         from unittest.mock import patch
+        from test_worldplay import compact_startup
+        compact_startup(self)
         # This regression covers old lazy worlds, which remain loadable. New
         # worlds initialise all settlements instead (covered by test_hub_trade).
         with patch('location.WorldEconomy', side_effect=lambda seed,generation:WorldEconomy(seed,2)):
@@ -243,8 +245,9 @@ class PopulationIntegrationTests(unittest.TestCase):
             game.show_population(tribe, 50); game.root.update()
             self.assertEqual(len(game.resident_tree.get_children()), 50)
             game.close_overlay()
+            game.wild=None  # This legacy fixture has no frontier districts.
             early = loc.ensure_collections((10, 10), '0',activate=False)
-            game.dtime(3*YEAR*DAY)
+            game.dtime(3*YEAR*DAY,stop_for_gu=False,stop_for_contract=False)
             expected = [(t['market'].population.to_state(), copy.deepcopy(t['market'].goods)) for t in loc.ensure_collections((10, 10), '0',activate=False)]
             del loc.tiles_col[(10, 10)]
             late = loc.ensure_collections((10, 10), '0',activate=False)

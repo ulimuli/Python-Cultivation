@@ -6,7 +6,7 @@ import tkinter as tk
 from ui_theme import mix
 
 
-SEA_COLORS = ('#5aac83', '#c67469', '#cbd7dc', '#d8bb61', '#a88bcc')
+from cultivation import realm
 DEFAULT_PALETTE = dict(bg='#111c18', panel='#1b2922', fg='#e5e4d3',
                        muted='#aab8a8', border='#415346', accent='#ceb37b')
 
@@ -230,17 +230,17 @@ class ApertureCanvas(tk.Canvas):
         line = points[:66]
         self.coords(self._items['surface'], *line)
         self.itemconfigure(self._items['surface'], state='normal',
-                           fill=mix(SEA_COLORS[state['rank']-1], c['fg'], .48))
+                           fill=mix(realm((state['rank']-1)*4+state['stage']+1).color, c['fg'], .48))
         if enriched > 0:
             # A clipped strip: upper enriched essence sits above ordinary sea.
             top, bottom = g.water_y, g.cy+g.radius-2*g.radius*ordinary/100
             self._polygon(self._items['enriched'], _band(g, top, bottom),
-                          fill=mix(SEA_COLORS[state['rank']-1], '#fff0ba', .48))
+                          fill=mix(realm((state['rank']-1)*4+state['stage']+1).color, '#fff0ba', .48))
             base = _segment(g, ordinary, self._phase+.6, amplitude*.45)
             if base:
                 self.coords(self._items['ordinary_surface'], *base[:66])
                 self.itemconfigure(self._items['ordinary_surface'], state='normal',
-                                   fill=mix(SEA_COLORS[state['rank']-1], '#fff0ba', .6))
+                                   fill=mix(realm((state['rank']-1)*4+state['stage']+1).color, '#fff0ba', .6))
             else:
                 self.itemconfigure(self._items['ordinary_surface'], state='hidden')
         else:
@@ -257,7 +257,7 @@ class ApertureCanvas(tk.Canvas):
         level = state['essence']+state['enriched']
         g = self.geometry = sea_geometry(width, height, level)
         x0, y0, x1, y1 = g.bounds
-        sea = SEA_COLORS[state['rank']-1]
+        sea = realm((state['rank']-1)*4+state['stage']+1).color
         self.coords(self._items['frame_rim'], x0-11, y0-11, x1+11, y1+11)
         self.itemconfigure(self._items['frame_rim'], fill=mix(c['bg'],c['accent'],.14),
                            outline=mix(c['panel'], c['accent'], .24), width=1)

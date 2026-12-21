@@ -106,7 +106,7 @@ class SharedTimeIntegrationTests(unittest.TestCase):
         game.time_controls.pause()
         self.until(lambda:not game.time_busy())
 
-    def test_realtime_travel_pauses_at_arrival_without_spending_the_remainder(self):
+    def test_treasury_service_has_no_street_travel_or_arrival_pause(self):
         game=self.game
         local=game.loc_sys
         tribe=local.ensure_collections()[0]
@@ -116,11 +116,10 @@ class SharedTimeIntegrationTests(unittest.TestCase):
         result=[]
         game.time_engine.request_advance(7200,mode='realtime',on_complete=result.append)
         self.until(lambda:not game.time_busy())
-        self.assertEqual(game.time_engine.now,3600)
+        self.assertEqual(game.time_engine.now,7200)
         self.assertEqual(local.cur_plc,'Clan Treasury')
-        self.assertEqual(result[0].stop_reason,'Arrived at destination')
-        self.assertTrue(game.time_controls.resume())
-        game.time_controls.pause()
+        self.assertFalse(local.ttt)
+        self.assertNotEqual(result[0].stop_reason,'Arrived at destination')
 
     def test_save_during_nonmodal_step_waits_for_all_villages(self):
         game=self.game
@@ -161,18 +160,16 @@ class SharedTimeIntegrationTests(unittest.TestCase):
         self.root.deiconify(); self.root.geometry('1080x820')
         game.loc()
         view = local.village_view
-        self.until(lambda:view._future is None and view._draw_job is None
-                   and view._poll_job is None and not view.canvas._raster_pending)
-        first = view._occupancy
-        first_clock = view._refresh_token[0]
+        self.until(lambda:view._ground is not None)
+        first = local.economy_time
         local.hide_location_services()
-        game.time_controls.set_speed(2)
-        self.assertTrue(game.time_controls.resume())
-        self.until(lambda:view._refresh_token[0]>first_clock and view._occupancy is not first)
-        game.time_controls.pause()
-        self.until(lambda:not game.time_busy())
-        self.assertGreater(view._refresh_token[0],first_clock)
-        self.assertIsNone(view._selected_serial)
+        with patch.object(view,'_draw_dynamic',wraps=view._draw_dynamic) as redraw:
+            game.time_controls.set_speed(2)
+            self.assertTrue(game.time_controls.resume())
+            self.until(lambda:local.economy_time>first and redraw.call_count>0)
+            game.time_controls.pause()
+            self.until(lambda:not game.time_busy())
+        self.assertIsNotNone(view._ground)
 
 
 if __name__=='__main__': unittest.main()
