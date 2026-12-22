@@ -62,6 +62,8 @@ def succeed(game,key,slot=None,name='Wanderer'):
     from clans import ensure_clans
     from copy import deepcopy
     world,loc = game.wild,game.loc_sys
+    if world.get('rules',{}).get('death','Succession')!='Succession':
+        raise ValueError('This world does not allow succession.')
     if not world['dead'] or slot not in (None,'outsider','captain'):
         raise ValueError('This life has not ended or the selection is invalid.')
     district = world['districts'][key]
@@ -109,7 +111,14 @@ def succeed(game,key,slot=None,name='Wanderer'):
             game.gu.state.update(vital=uid,vital_chosen=True)
             if profile(npc['gu']).activation != 'outside':
                 game.gu.state['loadout'][spec['slot']] = uid
-            add_item(game,spec['path'],npc['food'],spec['rank'],spec['rarity'])
+            add_item(game,spec['path'],npc['food'],spec['rank'],'Common')
+    from holdings import personal
+    world.pop('reports',None)
+    world['land']={k:r for k,r in world['land'].items() if not personal(r['owner'])}
+    for district in world['districts'].values():
+        district.pop('steward',None)
+        district.pop('allocation',None)
+        district.pop('shares',None)
     game.psc = game.clans = None
     game.sr = game.rp = game.rwsi = 0
     ensure_clans(game)
@@ -135,6 +144,12 @@ def panel(game):
     order = nearby(game)
     years = age(game.character or {},game.loc_sys.economy_time)
     ttk.Label(frame,text=f'{game.nm} · Age {years} · {game.step}',padding=12).pack(anchor='w')
+    rule=game.wild.get('rules',{}).get('death','Succession')
+    if rule!='Succession':
+        if rule=='Permanent' and getattr(game,'save_path',None):game.save_game()
+        ttk.Label(frame,text='This life has ended.' if rule=='Permanent' else 'Load an earlier save from the main menu.').pack()
+        if game.controller:ttk.Button(frame,text='Main menu',command=game.controller.main_menu).pack()
+        return
     ttk.Label(frame,text='The world continues at the current date. Personal assets stay behind.').pack(anchor='w')
     def start(key,slot=None):
         name = None

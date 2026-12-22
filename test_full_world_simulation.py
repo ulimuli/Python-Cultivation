@@ -58,13 +58,13 @@ class FullWorldSimulationTests(unittest.TestCase):
         # over complete saved worlds in test_time_cadences, independently of hashes.
         # Format 22 includes personal wallets. Verified against daily and batched settlement.
         expected = {
-            0:'7a793d74348f6016b87dff11569150bf610c2d20b0d07f77cc55c1663633d659',
-            1:'112631e4be5276ee3a8aab431fd21763867e968871b371c8ce618e08dd947986',
-            2:'7a1979902e186f8f03f848f91a5c95b0e44ad0de37335a001502315d66263ca3',
-            3:'b6d4fe22a308d97e68ea365270ba44ba57fd51202514f0bbc87849d7593c00d1',
-            9:'5898e01fb5773a8791ad21f3b136c22e9890be9d9439a4a1f64d61d4f0899de9',
-            17:'64c7203e7e6e0bf56ace6115564af37c55cdad8866d68c8fafe902b9125a4f76',
-            35:'f0e4dbfcfcaa6bc1dcd9cc0966a8b6a1b352ed539f6717e5550ad0d6aa918abf',
+            0:'19d4272db95c41773f564b733fbbaa6e879c164bbfb84bf1542a7d1ba2b37e44',
+            1:'d7642268b1a65d77652e0ef61fa7db83ed5379bf3326235435a9471ab9a0632e',
+            2:'872f83d1c8df1da233e55570b3d60ac42ccbe5911a0678642c60b4a0ede6aa40',
+            3:'67daeb9a3c6c37e8c0bd9f983b9486b9aa6381d4157541a326f97b593704cb26',
+            9:'cdd5bd850ef4f048998e2678c6b2b382182ccc897282f01cc32a84a5f6cfcc3a',
+            17:'82f7147898bd77808896449d352865d3d2e8f3f3ff8a9bfbefc567d1835e55c6',
+            35:'8443a0930733c8b8b9ae63ad460d5048c7e7621a071e597d4fea483a68ce3fb9',
         }
         game = complete_world()
         self.assertEqual(getattr(game,'simulation_policy','daily'),'daily')

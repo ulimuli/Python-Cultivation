@@ -275,7 +275,7 @@ class ResidentGu:
         token = band['path'],band['rank'],band['rarity']
         entry = self._materials.get(token)
         if entry is None:
-            entry = self._materials[token] = resource(*token)
+            entry = self._materials[token] = resource(*token[:2])
         return entry
 
     def material_name(self, band):

@@ -17,8 +17,15 @@ def panel(inv):
     book = inv.book = ttk.Notebook(body)
     book.pack(fill='both',expand=True)
     gu_page,materials = ttk.Frame(book,padding=5),ttk.Frame(book,padding=5)
-    book.add(gu_page,text='Gu worms')
+    book.add(gu_page,text='Loadout')
     book.add(materials,text='Materials')
+    care=ttk.Frame(book)
+    book.add(care,text='Care & refinement')
+    def open_care(event):
+        if book.select()==str(care):
+            book.select(gu_page)
+            game.show_gu()
+    book.bind('<<NotebookTabChanged>>',open_care)
     if not gu.state['worms']:
         book.select(materials)
     ttk.Label(side,text=f"{game.nm} · Rank {rank_of(game.rea)}",wraplength=258).pack(anchor='w')
@@ -76,7 +83,7 @@ def panel(inv):
     listing=ttk.Frame(gu_page)
     listing.pack(fill='both',expand=True)
     tree=inv.gu_tree=ttk.Treeview(listing,columns=('rank','role','ready'),height=6,selectmode='browse')
-    for key,label,width in zip(('#0','rank','role','ready'),('Gu','Rank','Role','Status'),(160,46,105,78)):
+    for key,label,width in zip(('#0','rank','role','ready'),('Gu','Rank','Role','Status'),(160,46,105,105)):
         tree.heading(key,text=label)
         tree.column(key,width=width,minwidth=36,stretch=key!='rank')
     scroll=ttk.Scrollbar(listing,command=tree.yview)
@@ -89,22 +96,36 @@ def panel(inv):
         for button in (toggle,use,manage):
             button.configure(state='normal' if w else 'disabled')
         if not w:
-            details.configure(text='Select an owned Gu. Visit Gu & resources to acquire or refine one.')
+            details.configure(text='Select an owned Gu. Visit Care & refinement to acquire or refine one.')
             return
         ident=w['definition']
         p=profile(ident,w['rank'])
         selected=uid in gu.selected()
-        toggle.configure(text='Remove' if selected else 'Ready',
+        toggle.configure(text='Unequip' if selected else 'Equip',
                          state='normal' if selected or (gu.usable(uid) and p.activation!='outside') else 'disabled')
         use.configure(text='Use' if p.activation=='outside' else 'Practice',state='normal' if gu.usable(uid) else 'disabled')
         spec=gu.spec(uid)
+        change=''
+        if gu.usable(uid) and p.activation!='outside':
+            ready=list(gu.ready_group())
+            candidate=[k for k in ready if k!=uid] if selected else ready+[uid]
+            try:
+                current=preview(game,ready,distance=dist.get())['stats']
+                after=preview(game,candidate,distance=dist.get())['stats']
+                diff=[f"{label} {after[k]-current[k]:+.4g}" for k,label in (
+                    ('attack','Attack'),('defense','Defense'),('accuracy','Accuracy'),('evasion','Evasion'),
+                    ('speed','Speed'),('load','Load'),('capacity','Control'),('upfront','Opening cost'))
+                    if after[k]!=current[k]]
+                if diff:change='\n'+('Remove' if selected else 'Equip')+' · '+' · '.join(diff)
+            except ValueError as exc:change='\n'+str(exc)
         details.configure(text=f"{spec['name']} · {affinity(ident)} · {gu.essence_cost(spec):g} essence\n"+
-                          describe(ident,w['rank'])+f"\nFood · {gu.food_resource(spec)['item']}")
+                          describe(ident,w['rank'])+f"\nFood · {gu.food_resource(spec)['item']}"+change)
     def render(message=''):
         if not root.winfo_exists():
             return
         chosen,ready=gu.selected(),gu.ready_group()
-        active_view.update(preview(game,ready,distance=dist.get()))
+        report,cost,readiness=gu.readiness(dist.get())
+        active_view.update(report)
         s=active_view['stats']
         summary.configure(text=f"{STAGES[stage_of(game.rea)]} · Health {s['health']}/100\nEssence {s['energy']:g} usable · Control {s['load']}/{s['capacity']}")
         for k in ('attack','defense','accuracy','evasion','tempo','speed','detection','concealment',
@@ -122,9 +143,9 @@ def panel(inv):
         tree.delete(*tree.get_children())
         for uid,w in gu.state['worms'].items():
             ident=w['definition']
-            status=('Idle' if ident in active_view['inactive'] else 'Active') if uid in ready else (
+            status=('Idle' if ident in active_view['inactive'] else 'Low essence' if cost>s['energy']+1e-8 else 'Active') if uid in ready else (
                     'Paused' if uid in chosen else 'Stored' if gu.usable(uid) else 'Unavailable')
-            tree.insert('','end',iid=uid,text=gu.data['worms'][ident]['name'],
+            tree.insert('','end',iid=uid,text=gu.data['definitions'][ident]['name'],
                         values=(w['rank'],profile(ident,w['rank']).role,status))
         if tree.get_children():
             uid=old if tree.exists(old) and old else tree.get_children()[0]
@@ -134,7 +155,7 @@ def panel(inv):
         inspect()
         note.configure(text=message or ('Paused Gu need feeding or more control.' if len(ready)<len(chosen)
                               else 'Idle Gu need a closer target or matching attack.' if active_view['inactive']
-                              else 'Insufficient essence to sustain a round.' if s['endurance']==0 else ''))
+                              else readiness))
     @time_action
     def action(owner,kind):
         import field_combat
@@ -157,7 +178,7 @@ def panel(inv):
         render(game.plan_action('use',{'uid':uid}))
     toggle=ttk.Button(controls,text='Ready',command=lambda:action(inv,'toggle'))
     use=ttk.Button(controls,text='Use',command=lambda:action(inv,'use'))
-    manage=ttk.Button(controls,text='Manage',command=lambda:action(inv,'manage'))
+    manage=ttk.Button(controls,text='Care',command=lambda:action(inv,'manage'))
     for b in (toggle,use,manage):
         b.pack(side='left',padx=2)
     tree.bind('<<TreeviewSelect>>',inspect)

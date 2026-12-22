@@ -29,7 +29,7 @@ class LivePanels:
         self.stamp=self.signature();self.job=self.game.root.after(750,self.refresh)
 
     def created(self,title,owner):
-        methods={'CHARACTER':'show_character','GU WORMS':'show_gu','AWAKENING':'show_academy',
+        methods={'CHARACTER':'show_character','INVENTORY · CARE':'show_gu','PERSONAL JOURNAL':'show_journal','AWAKENING':'show_academy',
                  'JOURNAL':'show_journal','GROUPS &':'show_teams','CLAN MISSION':'show_missions',
                  'REGIONAL CITIES':'show_caravans','CLAN CONTRIBUTION':'show_clan_exchange','CLANS &':'sects'}
         method=next((name for prefix,name in methods.items() if title.startswith(prefix)),None)

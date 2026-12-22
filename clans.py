@@ -73,6 +73,10 @@ def perform(game,key,action):
     member=state['member']==key
     if action=='leave':
         if not member: return 'You are not a member of this clan.'
+        district=(getattr(game,'wild',None) or {}).get('districts',{}).get(key,{})
+        district.pop('steward',None)
+        district.pop('allocation',None)
+        district.pop('shares',None)
         entry['relation']=max(-100,entry['relation']-20)
         entry['contribution']=0; entry['rank']=0; entry['former_member']=True; state['member']=None
         sync_legacy(game)

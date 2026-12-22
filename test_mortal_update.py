@@ -51,8 +51,9 @@ class MortalRules(unittest.TestCase):
         self.assertLessEqual(g.aperture['essence'],97)
 
     def test_registries(self):
-        self.assertEqual(len(set(MATERIALS.values())),240)
-        self.assertEqual(deposits(44,'a','eastern_sea'),deposits(44,'a','eastern_sea'))
+        self.assertEqual(len(set(MATERIALS.values())),255)
+        spring,site=deposits('a','Wood path',5)
+        self.assertEqual((spring['kind'],site['kind'],site['rank']),(1,0,3))
         profile = dict(age_at_start=15,aptitude=39)
         for kind in ('life','aptitude'):
             district = next(dict(seed=i,secret=1) for i in range(50000) if opportunity(dict(seed=i))[0]==kind)

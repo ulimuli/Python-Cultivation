@@ -383,8 +383,7 @@ class Game(PrimevalWallet, DailyPlanner):
         else:
             c=self.character
             text=(f"{c['name']} | {c['gender']} | Age: {age(c,self.loc_sys.economy_time)}\n"
-                  f"Family: {c['origin']}\nHome: {c['home_village']}\nBirth clan: {c['home_clan']}\n\n"+
-                  '\n'.join(f'{key}: {value}' for key,value in c['appearance'].items()))
+                  f"Family: {c['origin']}\nHome: {c['home_village']}\nBirth clan: {c['home_clan']}")
             talent = ('Awaiting the awakening ceremony' if not self.aperture['awakened'] else 'Unrecorded (legacy balance)' if c['aptitude_choice'] == 'Legacy'
                       else f"{grade(c['aptitude'])} grade | Primeval sea capacity: {c['aptitude']}%")
             text += '\n\nAptitude: '+talent
@@ -396,7 +395,7 @@ class Game(PrimevalWallet, DailyPlanner):
             from cultivation import realm, barrier
             from stat_registry import preview
             s = preview(self,self.gu.ready_group())['stats']
-            text += (f"\n{realm(self.rea).essence} essence · {s['energy']:.2f} usable · Wall {self.cue:g}/{self.acr:g}"
+            text += (f"\n{realm(self.rea).essence} essence · {s['energy']:.2f} usable · Wall {self.cue:.1f}/{self.acr:g}"
                      f"\nAttack {s['attack']:g} · Defense {s['defense']:g} · Control {s['load']}/{s['capacity']}")
             if self.cue>=self.acr:
                 text += '\n'+(barrier(self) or 'Ready for breakthrough')
@@ -409,6 +408,12 @@ class Game(PrimevalWallet, DailyPlanner):
             text+=f"\n\nCurrent clan: {entry['name']}\nPosition: {RANKS[entry['rank']]}\nRelations: {entry['relation']} ({standing(entry['relation'])})\nContribution: {entry['contribution']} | Lifetime merit: {entry['merit']}"
         else: text+='\n\nCurrent clan: Independent'
         ttk.Label(panel,text=text,wraplength=700,justify='left',padding=15).pack(fill='x')
+        if self.character:
+            appearance=ttk.Label(panel,text=' · '.join(f'{k} {v}' for k,v in c['appearance'].items()),wraplength=640)
+            def toggle_appearance():
+                if appearance.winfo_manager():appearance.pack_forget()
+                else:appearance.pack(anchor='w',padx=15)
+            ttk.Button(panel,text='Appearance',command=toggle_appearance).pack(anchor='w',padx=15)
         ttk.Button(panel,text='Open clan panel',command=lambda:self.sects(0)).pack(anchor='w',padx=15,pady=10)
         ttk.Button(panel,text='Inspect aperture',command=self.show_aperture).pack(anchor='w',padx=15,pady=5)
 
@@ -456,6 +461,8 @@ class Game(PrimevalWallet, DailyPlanner):
         old = self.current_map.player_pos
         self.current_map.player_pos = coord
         self.cur_loc = coord
+        from world_rules import visit
+        visit(self)
         self.loc_nr = 2
         self.place = 'Settlement'
         loc = self.loc_sys
@@ -563,11 +570,11 @@ class Game(PrimevalWallet, DailyPlanner):
         sync_cultivation(self)
         self.primeval_stones = self.loc_sys.primeval_stones
         set_text(self.wallet_label,balance(self.loc_sys.primeval_stones))
-        set_text(self.cpl,f'Combat: {self.cp}')
+        set_text(self.cpl,self.gu.readiness()[2] if self.aperture['awakened'] else 'Awaiting awakening')
         stage = STAGES[stage_of(self.rea)] if rank_of(self.rea) <= 5 else 'Immortal aperture'
         set_text(self.drc,f'{self.step} · {stage}' if self.aperture['awakened'] else 'Mortal · Unawakened aperture')
-        set_text(self.kph,f'Aperture progress: {self.cue:.1f}')
-        set_text(self.xpn,'Bottleneck' if barrier(self) else f'Breakthrough: {self.acr}')
+        set_text(self.kph,f'Wall {self.cue:.1f} / {self.acr:g}')
+        set_text(self.xpn,'Bottleneck' if barrier(self) else 'Ready to break through' if self.cue>=self.acr else f'{self.acr-self.cue:.1f} to next stage')
         set_text(self.date,f'{self.day}.{self.month}.{self.year} {self.hour:02}:{self.minute:02}')
         if hasattr(self,'essence_label'):
             from field_combat import health
@@ -677,17 +684,21 @@ class Game(PrimevalWallet, DailyPlanner):
                      f"Private Gu {sum(bool(r['private']) for r in careers)} · "
                      f"Market journeys {sum(r['home_at']>self.loc_sys.economy_time for r in careers)}")
         overview = ttk.Label(panel, text='\n'.join(lines), wraplength=900, justify='left', padding=10)
-        overview.pack(fill='x')
         overview.bind('<Configure>', lambda event: overview.configure(wraplength=max(300, event.width - 25)))
         navigation = ttk.Frame(panel)
         navigation.pack(fill='x', padx=10)
-        ttk.Label(navigation, text='All living residents. Click a heading to sort the entire village; click again to reverse.').pack(side='left')
+        def toggle_summary():
+            if overview.winfo_manager():overview.pack_forget()
+            else:overview.pack(fill='x',after=navigation)
+        ttk.Button(navigation,text='Village economy',command=toggle_summary).pack(side='left')
+        ttk.Label(navigation,text=f"  {population.total:,} residents · Select a heading to sort").pack(side='left')
         search = ttk.Frame(panel)
         search.pack(fill='x', padx=10, pady=5)
-        ttk.Label(search, text='Resident ID: ').pack(side='left')
+        ttk.Label(search, text='Name or role ').pack(side='left')
         serial = tk.StringVar()
-        ttk.Entry(search, textvariable=serial, width=16).pack(side='left')
-        detail = tk.StringVar(value='Select a resident. IDs remain stable across years and saves; names may repeat.')
+        query_box=ttk.Entry(search,textvariable=serial,width=16)
+        query_box.pack(side='left')
+        detail = tk.StringVar(value='Select a resident or search by name or occupation.')
         from clan_offices import BY_ROLE
         visit = ttk.Button(search, text='Visit workplace', state='disabled')
         visit.pack(side='right')
@@ -722,11 +733,11 @@ class Game(PrimevalWallet, DailyPlanner):
             locate.configure(state='normal' if person and here else 'disabled')
             practice.configure(state='normal' if person and person['rank'] and here else 'disabled')
             if person is None:
-                detail.set('No living resident with that ID in this village.')
+                detail.set('No living resident matches that search.')
                 visit.configure(state='disabled')
                 return
             cultivation = f"Rank {person['rank']} Gu Master" if person['rank'] else 'Mortal'
-            detail.set(f"{person['name']} | {person['gender']}, age {person['age']} | {person['status']} | {cultivation} | {person['job']}\nPersistent ID: {person['id']}")
+            detail.set(f"{person['name']} | {person['gender']}, age {person['age']} | {person['status']} | {cultivation} | {person['job']}")
             if person['gu']:
                 detail.set(detail.get()+'\nGu: '+'; '.join(f"R{w['rank']} {w['rarity']} {w['name']} ({'hungry' if w['hungry'] else 'fed'}) — {w['amount']} unit of {w['food']} / {w['interval_hours']}h" for w in person['gu']))
             elif person['rank']:
@@ -741,11 +752,40 @@ class Game(PrimevalWallet, DailyPlanner):
                 detail.set(detail.get() + f'\nWorkplace: {office.place}')
         def find():
             value = serial.get().strip()
-            describe(population.resident(int(value)) if value.isdecimal() and len(value) <= 30 else None)
+            if value.isdecimal() and len(value)<=30:
+                return describe(population.resident(int(value)))
+            query=value.casefold()
+            if not query:return
+            browser=self.resident_browser
+            search_token[0]+=1
+            token=search_token[0]
+            detail.set('Searching the register…')
+            def scan(offset=0):
+                if token!=search_token[0] or not browser.winfo_exists():return
+                if not browser.order.ready:
+                    browser.after(100,scan,offset)
+                    return
+                rows=browser.order.page(offset,100)
+                if not rows:return describe(None)
+                for person in rows:
+                    if query in person['name'].casefold() or query in person['job'].casefold():
+                        browser.move(offset)
+                        item=str(person['serial'])
+                        if not browser.tree.exists(item):return describe(None)
+                        browser.tree.focus(item)
+                        browser.tree.selection_set(item)
+                        return describe(person)
+                    offset+=1
+                if offset<population.total:browser.after(5,scan,offset)
+                else:describe(None)
+            scan()
+        search_token=[0]
+        query_box.bind('<Return>',lambda event:find())
         ttk.Button(search, text='Find', command=find).pack(side='left')
         if key is not None:
             ttk.Button(navigation, text='Back to clan', command=lambda: self.sects(selected=key)).pack(side='right')
-        ttk.Label(panel, textvariable=detail, wraplength=1000, justify='left', padding=10).pack(fill='x')
+        from gameplay_ui import details_box
+        details_box(panel,detail,height=3)
         from resident_browser import ResidentTable
         self.resident_browser = ResidentTable(panel, population, describe, offset)
         self.resident_browser.pack(fill='both', expand=True, padx=10, pady=(0, 10))
@@ -879,6 +919,8 @@ class Game(PrimevalWallet, DailyPlanner):
                 self.time(self.btc)
         self.loc_sys.current_map = self.current_map
         self.cur_loc = self.current_map.player_pos
+        from world_rules import visit
+        visit(self)
         terrain = self.current_map.get_player_terrain()
         self.loc_nr = int(terrain) if terrain.isdecimal() else 0
         from geography import TERRAIN_NAMES
@@ -909,7 +951,7 @@ class Game(PrimevalWallet, DailyPlanner):
         self.map_legend.config(text=legend(self.map_mode.get()))
         for tile, color in COLORS.items():
             self.map.tag_configure(tile, foreground=color)
-        if mode in ('Resource rank', 'Tribes'):
+        if mode in ('Resource rank', 'Tribes','Land ceiling'):
             for digit, color in zip('123456789', ('#9cbfa6', '#75c8a0', '#64bed1', '#889feb', '#b298e8', '#d49bdc', '#e9b981', '#e7cb74', '#fff1a2')):
                 self.map.tag_configure(digit, foreground=color)
         if mode == 'Danger':
@@ -1179,6 +1221,8 @@ class Game(PrimevalWallet, DailyPlanner):
             self.output.insert('end',f'World map redraw failed: {exc}\n')
         def install(request, base):
             if closed: return
+            from world_rules import mask,known
+            base=mask(self,base,request.mode)
             target_revision,target_size = revision,zoom.size
             def commit():
                 nonlocal cells,completed_base,completed_size
@@ -1190,6 +1234,7 @@ class Game(PrimevalWallet, DailyPlanner):
                     if not 0 <= r < world_rows or not 0 <= c < world_columns: return None
                     return ((r+1)*request.height-1)//world_rows,((c+1)*request.width-1)//world_columns
                 for coord in sorted(self.map_caravan_markers()):
+                    if not known(self,coord):continue
                     cell = index(coord)
                     if cell is not None:
                         y,x = cell
@@ -1402,6 +1447,9 @@ class Game(PrimevalWallet, DailyPlanner):
             from geography import TERRAIN_NAMES
             names = TERRAIN_NAMES
             lines = [f'Tile ({row}, {col}) - {names.get(terrain, terrain)} | Click to inspect; WASD/arrows travel.']
+            if getattr(self,'wild',None):
+                from territory_ui import description
+                lines.append(description(self,(row,col)))
             specs = self.loc_sys.world_economy.specs((row, col), terrain)
             if specs:
                 # Read-only recipes: inspecting does not create shops, consume stock, or advance time.
@@ -1443,6 +1491,9 @@ class Game(PrimevalWallet, DailyPlanner):
                 transit = network.transit(shipment)
                 if transit:
                     lines.append(transit)
+            from world_rules import known,rules
+            if not known(self,(row,col)):
+                lines=[lines[0] if rules(self)['visibility']=='Survey' else f'Tile {row}, {col}', 'Unexplored. Travel within two tiles for a report.']
             self.map_details.config(state='normal')
             self.map_details.delete('1.0', 'end')
             self.map_details.insert('1.0', '\n'.join(lines))
@@ -1655,6 +1706,8 @@ class Game(PrimevalWallet, DailyPlanner):
             if index is not None:
                 y,x=map(int,index.split('.'))
                 features[y-1,x]=coord
+        from world_rules import rules
+        if rules(self).get('visibility','Open')!='Open':return
         for coord in self.current_map.terrain.settlements: feature(coord)
         for coord in self.loc_sys.world_economy.hubs: feature(coord)
         city_cells={}
@@ -1777,7 +1830,10 @@ class Game(PrimevalWallet, DailyPlanner):
         from map_text import draw_cells,patch_cells
         view = copy.copy(self.map_viewport)
         zoom = self.map_zoom.level,self.map_zoom.size,self.map_zoom.scale
-        changed=self._map_rendered_key != request.key or self._map_preview_active
+        from world_rules import mask,known
+        shown=mask(self,base,request.mode)
+        changed=shown is not base or self._map_rendered_key != request.key or self._map_preview_active
+        base=shown
         self._map_install_revision += 1
         revision = self._map_install_revision
         def commit():
@@ -1785,6 +1841,7 @@ class Game(PrimevalWallet, DailyPlanner):
             markers = self.map_caravan_markers()
             overlays = {}
             for coord in sorted(markers):
+                if not known(self,coord):continue
                 index = view.text_index(coord)
                 if index is not None:
                     row,col = map(int,index.split('.')); cell = row-1,col

@@ -4,12 +4,21 @@ The desktop interface keeps the letter maps, cached terrain renderer and existin
 simulation. It starts maximized when launched normally. **F11** or **Alt+Enter**
 toggles fullscreen; **Menu → Settings** selects the startup display mode.
 
+## Food and land
+
+Open **Inventory → Care & refinement → Feeding** to see whole units, prepared
+portions and the first shortfall over 30 days. Select a shortage to plan a purchase.
+Use **Land ceiling** on the world map to find promising tiles by path.
+Open **Territory** to inspect control, output and the next investment price.
+Read [Clan territory](TERRITORY.md) for expansion and supply rules.
+
 ## Layout
 
 - Character, cultivation, essence, health, stones and the shared clock sit above
   the map. **Space** pauses/plays and **1–5** selects time speed.
-- One navigation row opens character, aperture, Gu, clan, group, mission and
-  Journal screens, followed by **Daily schedule**. Less frequent actions live in **Menu**.
+- The main row opens Character, Aperture, Inventory, Map, Missions, Journal
+  and Schedule. Open Menu for Clan and Groups. Inventory contains Loadout,
+  Materials and a shortcut to Care & refinement.
 - Tile inspection opens a floating detail panel. Closing it exposes the same
   map and camera. Wider screens open large management pages beside the map;
   compact screens use the available window for those pages.

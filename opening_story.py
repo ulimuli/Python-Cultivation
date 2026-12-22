@@ -1,6 +1,5 @@
 """A bounded first-year campaign for any character, over the real game ledgers.
 
-Chapter references describe inspiration, not Fang Yuan's personal biography.
 Three named local contenders have dated assessment records; the world economy,
 Gu, travel, tuition and player work still use their existing authoritative rules.
 Rendering this ledger never advances or rewards it.
@@ -10,32 +9,6 @@ from naming import stable_number
 from simulation_schedule import DAY,HOUR
 from currency import money
 
-CHAPTERS=(
-    (5,'awakening','The flower bank','Your own aptitude is revealed.'),
-    (7,'inspection','Look inward','Learn the sea, essence and four mortal stages.'),
-    (8,'claim','The Gu room','Choose an actual specimen the clan can provide.'),
-    (9,'contenders','Other futures','Meet students with their own advantages.'),
-    (10,'refinement','A contest of wills','Balance recovery, time and primeval stones.'),
-    (11,'patron','The price of help','Choose whether to accept clan sponsorship.'),
-    (12,'market','Know your supplies','Inspect the actual local material market.'),
-    (17,'refinement','Your first binding','Persist with refinement or finance a faster attempt.'),
-    (19,'vital','Your own foundation','Your first refined Gu becomes vital; no inherited rank-six advantage.'),
-    (20,'report','The first assessment','Report at the academy; the first finisher competes for twenty stones.'),
-    (21,'standings','Recognition and envy','A prize changes opportunity, not whether your life can continue.'),
-    (22,'practice','Control before power','Spend real essence practicing your chosen Gu.'),
-    (23,'feeding','The cost of a living Gu','Learn feeding and establish a supply reserve.'),
-    (24,'spar','Hands, feet and judgement','Read an opponent in a supervised spar.'),
-    (25,'routine','A day worth repeating','Plan study, rest and cultivation.'),
-    (26,'nurture','The next contest','Nurture the membrane and compete for middle stage.'),
-    (27,'pressure','At the academy gate','Respond to pressure over your allowance.'),
-    (28,'livelihood','Your means of support','Keep your Gu alive while pursuing your own ambition.'),
-    (39,'caravan','A visitor from elsewhere','Trade uses real village stock and arriving caravans.'),
-    (50,'middle','A stronger sea','Report your actual middle-stage breakthrough.'),
-    (53,'office','A small position','The leading students compete for class office.'),
-    (62,'second','A second commitment','Choose a second real Gu when you can sustain it.'),
-    (82,'examination','The year-end trial','Complete the year and its final field assessment.'),
-    (88,'service','Beyond the classroom','Graduate into clan service with your existing companions.'),
-)
 AMBITIONS={'cultivation':'Cultivation','independence':'Independence','influence':'Clan influence'}
 ACTIONS={'ambition','report_first','report_middle','sponsor','independent','repay','ledger',
          'pay','challenge','avoid','pause','regroup'}
@@ -84,14 +57,39 @@ def focused_gu(game):
     return uid,worms.get(uid)
 
 
+def food_reserves(game,days=7):
+    """Project meals in clock order without allocating the same food twice."""
+    from gu_food import stock,allocate
+    gu=game.gu
+    counts=stock(game.user_items)
+    left=gu.state['portions']
+    supplies={}
+    events=[]
+    for uid,worm in gu.state['worms'].items():
+        spec=gu.spec(uid)
+        meal=spec['feeding']
+        material=gu.food_resource(spec)
+        name=material['item']
+        row=supplies.setdefault(name,dict(name=name,held=counts.get(name,0),prepared=left.get(name,0),
+                                        target=0,missing=0,users=0,days=days))
+        row['users']+=1
+        due=max(0,worm['next_feed']-gu.now)
+        while due<=days*DAY:
+            events.append((due,uid!=gu.state['vital'],int(uid),name,spec['path'],spec['rank'],meal['amount']))
+            due+=int(meal['interval_hours']*3600)
+    for due,_,_,name,path,rank,count in sorted(events):
+        row=supplies[name]
+        debits,left,short=allocate(counts,left,path,rank,count,gu.state['higher_food'])
+        for item,n in debits.items():counts[item]-=n
+        row['target']+=count
+        if short:
+            row['days']=min(row['days'],due/DAY)
+            row['missing']+=short
+    return sorted(supplies.values(),key=lambda r:(not r['missing'],r['days'],r['name']))
+
+
 def food_plan(game,days=7):
-    uid,worm=focused_gu(game)
-    if worm is None:return None
-    spec=game.gu.spec(uid);material=game.gu.food_resource(spec);meal=spec['feeding']
-    count=max(1,math.ceil(days*24/meal['interval_hours']))*meal['amount']
-    held=game.gu.resource_count(material)
-    return dict(name=material['item'],held=held,target=count,missing=max(0,count-held),
-                days=held/max(1,meal['amount'])*meal['interval_hours']/24)
+    return next(iter(food_reserves(game,days)),None)
 
 
 def _eligible(game,rival):
@@ -183,6 +181,9 @@ def perform(game,action,choice=None):
     if action=='ambition':
         if choice not in AMBITIONS:return 'Blocked: Choose an ambition.'
         if s['ambition'] is None:s['ambition']=choice;record(game,'Your first ambition: '+AMBITIONS[choice]+'.')
+        elif game.academy['status']=='Graduated' and choice!=s['ambition']:
+            s['ambition']=choice
+            record(game,'New ambition · '+AMBITIONS[choice])
         return s['notice']
     if game.academy['status']!='Student':return 'Blocked: This opportunity belongs to your academy year.'
     local=game.loc_sys;tribe=local.active_tribe()
@@ -234,12 +235,11 @@ def perform(game,action,choice=None):
         elif action=='avoid':s.update(pressure='resolved',pressure_outcome='Avoided the confrontation');record(game,'You lose eight hours taking a quieter route and refuse to make this dispute your priority.')
         else:
             from field_combat import start_spar
+            s['pressure']='challenge'
             message=start_spar(game)
-            if not game.academy['journey']['battle'] or game.academy['journey']['battle']['status']!='active':return 'Blocked: '+message
-            rival=next((tribe['market'].population.resident(r['serial']) for r in s['rivals']
-                        if tribe['market'].population.simulation_resident(r['serial'])),None)
-            if rival:game.academy['journey']['battle']['enemy']=rival['name']
-            s['pressure']='challenge';record(game,'Settle the demand in a supervised courtyard bout. The encounter uses your actual Gu and essence.')
+            if s['pressure']=='challenge':
+                s['pressure']='pending'
+                return 'Blocked: '+message
     return s['notice']
 
 
@@ -255,7 +255,7 @@ def spar_finished(game,won):
 
 
 def scene(game):
-    """Read-only next decision, ordered like the early academy chapters."""
+    """Read-only next decision, ordered by immediate needs."""
     s=state(game);school=game.gu.state['school'];a=game.academy
     uid,worm=focused_gu(game)
     from field_combat import active,health,injured

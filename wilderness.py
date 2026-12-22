@@ -16,9 +16,12 @@ REGIONAL = dict(southern_border='A005',northern_plains='A011',eastern_sea='A009'
                 central_continent='A016',western_desert='A022')
 
 
-def new_world(game):
-    world = dict(month=0,trip_day=0, districts={}, dead=False, hp=100, hp_at=0, log=[], formation='Balanced')
+def new_world(game,rules=None):
+    world = dict(month=0,trip_day=0, land={}, districts={}, dead=False, hp=100, hp_at=0, log=[], formation='Balanced')
     local = game.loc_sys
+    from world_rules import scale
+    if rules:world['rules']=rules
+    abundance=scale(world,'beasts')
     neighbors = {}
     for route in local.caravans.routes.values():
         for a,b in (('a','b'),('b','a')):
@@ -47,11 +50,14 @@ def new_world(game):
                     count = 10000+roll%4500
                 if seed%509==0:
                     count = 100000+roll%6000
+            count=max(1,int(count*abundance))
             rank = king_rank(count)
             packs[ident] = dict(count=count,rank=rank,leader=1,wound=0,
                 gu=animal.gu if rank>1 or roll%5==0 else '',food=100,loss=0,
                 coord=habitat(terrain_seed,animal.habitat,roll),delta=0)
-        sites = deposits(seed,key,region)
+        # The spring pays stones. The single material pin belongs to the home tile.
+        market=tribe['market']
+        sites=deposits(key,market.specialty,market.rank)
         world['districts'][key] = dict(packs=packs,sites=sites,pressure=0,tide=False,
             secret=0,scouts=0,guard=0,seed=seed,terrain_seed=terrain_seed,war=0,neighbor=neighbors.get(key),
             council=[1+seed%5,1+(seed//5)%5], report=[], bounty=ids[0],
@@ -187,20 +193,17 @@ def advance(game,month):
             if d['tide'] and village:
                 village['security'] = max(0,village['security']-10)
             month_step(d,world['month'],village.get('security',0))
-            site = d['sites'][1]
-            if site['owner']!=key and site['stock']:
-                market = game.loc_sys.caravans.market(site['owner'])
-                path = SITES[site['kind']][1]
-                item = resource(path,site['rank'],site['rarity'])
-                stock = market.goods.setdefault(item['item'],item)
-                amount = min(3,site['stock'],max(0,int(market.capacity-stock['amount'])))
-                stock['amount'] += amount
-                site['stock'] -= amount
-                owner = world['districts'][site['owner']]
-                owner['report'] = (owner['report']+[f"Border tribute: {amount} {path} materials."])[-6:]
             if d['tide'] and key==(game.clans or {}).get('member'):
                 log(game,'Beast tide! The clan needs defenders at the village gate.')
+        from territory import month_step as develop_land
+        develop_land(game)
+        if getattr(game,'gu',None) and game.gu.state.get('reserve'):
+            from supply_orders import restock
+            restock(game.gu,True)
         migrate(world)
+        if hasattr(game,'rea') and hasattr(game,'cue') and getattr(game,'gu',None):
+            from monthly_report import record
+            record(game)
 
 
 def add_item(game,path,amount,rank=0,rarity='Common'):
@@ -215,6 +218,8 @@ def add_item(game,path,amount,rank=0,rarity='Common'):
 def validate(world,keys):
     if world is None:
         return
+    from world_rules import validate as validate_rules
+    validate_rules(world)
     assert type(world['hp']) is int and 0<=world['hp']<=100 and world['hp_at']>=0
     assert isinstance(world['log'],list) and len(world['log'])<=20
     assert type(world['month']) is int and world['month']>=0
@@ -227,7 +232,7 @@ def validate(world,keys):
         assert type(d['tide']) is bool and type(d['scouts']) is int and d['scouts']>=0
         assert type(d['seed']) is int and isinstance(d['report'],list) and len(d['report'])<=6
         assert d['neighbor'] is None or d['neighbor'] in keys
-        assert (d['bounty'] is None or d['bounty'] in d['packs']) and len(d['sites'])==4
+        assert (d['bounty'] is None or d['bounty'] in d['packs']) and len(d['sites'])==2
         assert len(d['council'])==2 and all(type(v) is int and v>=0 for v in d['council'])
         for npc in (d['captain'],d['outsider']):
             roaming_masters.validate(npc)
@@ -245,7 +250,7 @@ def validate(world,keys):
             assert site['rarity'] in RARITIES and type(site['stock']) is int
             assert site['stock']<=capacity(site)
             assert 0<=site['stock']<=30 and 1<=site['rank']<=5
-            assert 0<=site['kind']<len(SITES) and site['owner'] in keys
+            assert 0<=site['kind']<len(SITES) and site['owner']==key and site['rank']<=3
 
 
 def fighting(actor,month):
@@ -302,21 +307,6 @@ def politics(world,key,d):
             notices.append(f"Patrol culled {n} {ANIMALS[ident].name}.")
             if p['rank']*16>strength+roll%40:
                 injury(captain)
-        if war>wall and d['neighbor']:
-            target = world['districts'][d['neighbor']]
-            prize = target['sites'][1]
-            defense = fighting(target['captain'],month)+target['council'][0]
-            if prize['owner']!=key and roll%4==0 and fighting(captain,month):
-                d['war'] = target['war'] = 3
-                if strength+war+roll%21>defense+9:
-                    prize['owner'] = key
-                    notices.append('Annexed '+SITES[prize['kind']][0]+'.')
-                    target['report'] = (target['report']+['Border site lost to '+key+'.'])[-6:]
-                else:
-                    injury(captain)
-        if not d['war'] and d['sites'][1]['owner']!=key and wall>=war and roll%3==0:
-            d['sites'][1]['owner'] = key
-            notices.append('Recovered the border site.')
     if rival:
         if outsider['role']=='Raider':
             if rival+roll%30>strength+d['guard']:

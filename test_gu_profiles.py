@@ -77,6 +77,35 @@ class Inventory(unittest.TestCase):
     pump = integration.LocalMissionJourneyTests.pump
     close_game = staticmethod(integration.LocalMissionJourneyTests.close_game)
 
+    def test_pattern_care_navigation_and_saved_rank(self):
+        from tkinter import ttk
+        from saves import capture, validate, write_save
+        from world_loading import build_loaded_game
+        from pathlib import Path
+        import tempfile
+        g=self.game
+        uid=g.gu.acquire('pattern_fire_moon')
+        g.gu.state['worms'][uid]['rank']=5
+        g.root.geometry('760x680')
+        g.inventory()
+        g.root.update()
+        g.inv.book.select(2)
+        g.root.update()
+        g.gu_tabs.select(4)
+        g.root.update()
+        page=g.gu_tabs.nametowidget(g.gu_tabs.select())
+        button=next(w for w in page.winfo_children() if isinstance(w,ttk.Button))
+        self.assertTrue(button.winfo_ismapped())
+        self.assertLessEqual(button.winfo_y()+button.winfo_height(),page.winfo_height())
+        data=capture(g)
+        validate(data)
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'pattern.json'
+            write_save(path,data)
+            restored,_=build_loaded_game(path)
+            self.assertEqual(restored.gu.spec(uid)['rank'],5)
+            self.assertEqual(restored.gu.spec(uid)['name'],'Fire Attack Gu')
+
     def test_selection_and_save(self):
         from tkinter import ttk
         from saves import capture,validate
@@ -99,7 +128,7 @@ class Inventory(unittest.TestCase):
             g.inv.gu_tree.focus(uid)
             g.inv.gu_tree.selection_set(uid)
             g.root.update()
-            btn=find(g.inv.canvas,'Ready')
+            btn=find(g.inv.canvas,'Equip')
             self.assertTrue(btn.winfo_ismapped())
             btn.invoke()
             g.root.update()
@@ -114,6 +143,6 @@ class Inventory(unittest.TestCase):
             write_save(path,data)
             restored,_=build_loaded_game(path)
             self.assertEqual(restored.gu.ready_group(),g.gu.ready_group())
-        find(g.inv.canvas,'Remove').invoke()
+        find(g.inv.canvas,'Unequip').invoke()
         self.assertEqual(len(g.gu.selected()),4)
 

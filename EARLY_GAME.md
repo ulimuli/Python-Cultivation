@@ -1,9 +1,10 @@
 # The first academy year
 
 Start a new game for the guided opening. Play your own character in a generated
-clan, with your chosen family and aptitude. **Journal** has a next-step card,
-class and obligations tab, and a chapter trail. It shares the normal embedded
-panel, colors and scaling; the letter-based maps stay intact.
+clan, with your chosen family and aptitude. **Journal** shows the next decision,
+class rivals and obligations. Graduation moves school results into History.
+Switch between cultivation, independence and clan influence as circumstances
+change. The choice updates suggestions without erasing your progress.
 
 ## Opening sequence
 
@@ -79,16 +80,10 @@ Gu stops ordinary long advances so the player can secure food.
 
 ## Encounters and recovery
 
-The encounter panel shows health, the opponent's movement and a short action
-history. **Guard** limits damage; **Counter lunge** rewards reading the next
-attack. **Use readied Gu** spends the actual essence cost of your loadout.
-Basic actions do not consume essence. **Scout approach** is available once
-before the first exchange and gives a small coordination bonus.
-
-An exchange takes one game minute. The rest of the world keeps running, including
-Gu feeding and resident activity. Free time advances, travel and appointments
-are blocked until the encounter ends or you retreat. If the contract cannot fit
-another exchange before its deadline, the group withdraws without a free attack.
+Combat resolves automatically. Prepare your Gu, health and essence before a
+spar or patrol. When essence runs out your character uses ordinary attacks.
+The group withdraws if it cannot continue. Open **Menu → Monthly report**
+to review the latest academy combat log.
 
 Spars are safe practice and use temporary health. Field encounters use persistent
 player health and real, fed companions. Retreat returns the reserved reward to
@@ -141,8 +136,7 @@ The ordinary weekly allowance, monitor/vice-monitor allowances and the
 middle-stage prize are described in
 [Chapter 26](https://www.webnovel.com/book/reverend-insanity_7996858406002505/the-nature-of-all-organizations_21695939869731841).
 
-The chapter trail selects milestones from chapters 5–88, following the academy's
-mechanical progression. It does not reenact every intervening chapter. Fang Yuan's
+Fang Yuan's
 rebirth, private inheritance, Spring Autumn Cicada and personal crimes are not
 assigned to a newly generated character. Sponsorship terms and contender dates
 are game rules rather than quotations or universal rules from the novel.

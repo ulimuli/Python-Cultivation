@@ -1,5 +1,11 @@
 # Groups and the shared mission hall
 
+Equivalent postings share a row with a count. Each underlying contract
+remains available to a single claimant. A different route, issuer, requirement
+or deadline keeps postings separate. Select the row to compare the group
+reward with your share. Personal pay and member merit round up when divided
+among participants. Travel and supplies can still reduce your net earnings.
+
 Visit a clan's **Mission Board** for guard shifts, trail patrols, repairs,
 granary deliveries and caravan escorts. Ordinary funded villages have dozens
 of notices. Postings describe their real route, material requirement, issuer,

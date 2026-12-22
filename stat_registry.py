@@ -55,9 +55,9 @@ DERIVED = index([
  ('reach','Reach','meters','Longest available offensive source or 1 m for melee','Maximum possible distance. Hover or change distance to see which sources reach.'),
  ('hit','Hit chance','%','Accuracy and target Evasion','Unavailable without a target. Zero if out of range.'),
  ('damage','Damage on hit','HP','Attack against target Defense','Floor the sum of covered and uncovered damage once. Zero when no attack reaches.'),
- ('upfront','Starting cost','ordinary equivalents','Maintained activations','Paid once on enabling the selected sustained abilities.'),
- ('per_round','Sustained cost','ordinary equivalents/round','Maintenance + strike costs × attack speed','Assumes continuous attacks at the selected distance. No charge for an unused strike.'),
- ('endurance','Full rounds','rounds','Usable essence, start cost, maintenance and discrete strikes','Count complete rounds at this tempo with zero initial strike progress. Free attacks are unlimited by essence.'),
+ ('upfront','Sustained setup','ordinary equivalents','Maintained activations','Paid once on enabling the selected sustained abilities.'),
+ ('per_round','Avg. cost / round','ordinary equivalents/round','Maintenance + strike costs × attack speed','Assumes continuous attacks at the selected distance. No charge for an unused strike.'),
+ ('endurance','Rounds incl. windup','rounds','Usable essence, start cost, maintenance and discrete strikes','Count complete rounds at this tempo with zero initial strike progress. Free attacks are unlimited by essence.'),
 ])
 
 WORM = index([
@@ -77,10 +77,10 @@ WORM = index([
  ('refinement','Refinement','0–100%','Refining and interrupted progress','Only a fully refined worm is usable. Ownership alone grants nothing.'),
  ('practice','Practice','0–100','Repeated practice','Records familiarity. Reserved for future proficiency rules, no automatic bonus.'),
  ('uses','Uses','count','Successful activations','History only. Never stacks with practice.'),
- ('next_feed','Feeding deadline','game seconds','Last feeding and feeding interval','Feeding requires the matching path, rank and rarity. At the deadline the Gu becomes unavailable.'),
+ ('next_feed','Feeding deadline','game seconds','Last feeding and feeding interval','Feed same-path Common material at the required rank or split higher ranks. At the deadline the Gu becomes unavailable.'),
  ('missed_since','Hunger','timestamp or empty','Missed feeding','Disables activation. Existing feeding grace and starvation rules still apply.'),
  ('name','Name','text','Catalogue','Display only. The stable definition ID controls lookups.'),
- ('feed','Food','material units','Feeding amount, rank, path and rarity','The existing food recipe determines which inventory materials are consumed.'),
+ ('feed','Food','material units','Feeding amount, rank and path','Only Common materials feed Gu. Each rank above the requirement provides five times as many portions.'),
  ('interval_hours','Feeding interval','hours','Catalogue feeding rules','Sets the next deadline after a successful feeding.'),
  ('grace_hours','Starvation grace','hours','Catalogue feeding rules','Time after a missed feeding before starvation may kill the worm. Does not extend combat readiness.'),
  ('last_fed','Last feeding','game seconds','Owned copy','Records the last successful feeding.'),
@@ -140,13 +140,13 @@ STYLES = {
     'train': 'black_boar white_boar',
     'convert': 'liquor_worm four_flavours',
     'heal': 'healing_leaf',
-    'sense': 'listening_grass night_eye quiet_soul big_soul_worm',
+    'sense': 'trace_thought distant_insight listening_grass night_eye quiet_soul big_soul_worm',
     'hide': 'deepwater_veil chimney_smoke dusk_veil midnight_mantle silent_bell_mantle',
     'step': 'flowing_step cloud_step blood_steps shade_step',
     'sprint': 'clear_wind_wheel windstride flash_step arm_bone_wings',
     'skin': 'bronze_skin bark_skin ash_coat beast_skin static_coat snow_coat rice_husk_armor bitter_skin',
     'wall': 'steel_carapace ironwood_bark ancient_bark carapace clay_armor shale_shield granite_armor frozen_shell glacier_armor stone_bear_hide stone_root mountain_stance mountain_heart crystal_sugar_armor',
-    'ward': 'accumulating_ash iron_scale ripple_shield waterfall_mantle cinder_shell thunder_shell lightning_mantle black_mane spirit_veil soul_mantle body_spirit clot_shell red_marrow blood_scale toxin_shell poison_mantle humming_veil chiming_shell blackscale_shell honeycomb_shell',
+    'ward': 'mind_screen still_mind accumulating_ash iron_scale ripple_shield waterfall_mantle cinder_shell thunder_shell lightning_mantle black_mane spirit_veil soul_mantle body_spirit clot_shell red_marrow blood_scale toxin_shell poison_mantle humming_veil chiming_shell blackscale_shell honeycomb_shell',
     'guard': 'breeze_mantle whirling_shield tempest_mantle dawn_veil gleaming_shield solar_mantle',
     'needle': 'iron_needle sand_needle spark_needle frost_needle wraith_needle blood_needle venom_needle shadow_needle light_needle',
     'dart': 'water_dart ember_shot gale_dart pepper_dart bamboo_spike echo_dart',
@@ -158,14 +158,14 @@ STYLES = {
     'blast': 'thousand_thorns torrent_jet crushing_tide gravel_shot charred_thunder_potato blue_bird_ice_coffin shrill_cry thunderous_roar shattering_note scalding_oil burning_pepper',
     'charge': 'flood_dragon_fang crimson_fire_serpent landslide_horn cyclone_fang storm_dragon_fang blizzard_fang hundred_soul_fang bladewing_blood_bat',
     'stealth': 'steel_thorn jade_thorn soul_thorn bleeding_thorn corrosive_thorn fermented_thorn bitter_seed',
-    'pulse': 'resonance_spike sonic_fang sunbeam_fang blood_moon searing_spice venom_vein plague_heart verdant_crown',
+    'pulse': 'thought_ripple intent_wave resonance_spike sonic_fang sunbeam_fang blood_moon searing_spice venom_vein plague_heart verdant_crown',
     'link': 'little_light dawn_pulse daybreak_heart blazing_heart furnace_breath inferno_heart river_heart storm_pulse thunder_heart chill_breath frost_vein winter_heart ox_tendon tiger_sinew all_out_effort ancestral_echo blood_pulse scarlet_heart rhythm_pulse battle_drum war_chorus night_pulse nightshade_heart warm_broth rich_brew feast_heart'
 }
 NAMED = {i:k for k,group in STYLES.items() for i in group.split()}
 REGIONAL = dict(metal='lance', wood='bind', water='dart', fire='blast',
     earth='close', wind='blade', lightning='charge', ice_and_snow='needle',
     strength='close', soul='stealth', blood='bite', poison='stealth',
-    sound='pulse', light='moon', dark='bite', food='dart')
+    sound='pulse', light='moon', dark='bite', food='dart', wisdom='pulse')
 
 # Control cost, effective meters, accuracy change, tempo change, side effect.
 ATTACKS = {
@@ -183,16 +183,17 @@ OUTSIDE = {'train':'Training','convert':'Cultivation','heal':'Healing'}
 
 
 def affinity(ident):
-    return 'Wisdom path' if NAMED.get(ident)=='focus' else catalogue()['worms'][ident]['path']
+    spec=catalogue()['definitions'][ident]
+    return spec.get('affinity','Wisdom path' if NAMED.get(ident)=='focus' else spec['path'])
 
 
 def profile(ident, rank=None):
-    spec = catalogue()['worms'][ident]
+    spec = catalogue()['definitions'][ident]
     rank = spec['rank'] if rank is None else rank
     if type(rank) is not int or not spec['rank']<=rank<=5:
         raise ValueError('Invalid Gu rank')
     style = (REGIONAL[spec['path'].removesuffix(' path').replace(' ','_').lower()]
-             if ident.startswith('local_') else NAMED[ident])
+             if ident.startswith('local_') else spec.get('pattern') or NAMED[ident])
     if style in OUTSIDE:
         return Profile(OUTSIDE[style],'outside',0)
     if style=='focus':
@@ -256,6 +257,15 @@ def matchup(stats,target):
     covered = min(attack,target['defense'])
     hit = min(95,max(5,stats['accuracy']-target['evasion'])) if attack else 0
     return dict(hit=hit,damage=floor((covered+4*(attack-covered))/10))
+
+
+def round_terms(report,progress,opening,bonus=0):
+    """Charge maintained effects once per round and attacks only on a strike."""
+    progress+=report['stats']['tempo']
+    count=int(progress)+bonus
+    cost=report['upkeep']+count*report['strike']
+    if opening:cost+=report['stats']['upfront']
+    return count,progress-int(progress),cost
 
 
 def full_rounds(energy,upfront,upkeep,strike,tempo):
@@ -325,7 +335,7 @@ def preview(game, uids=(), *, distance=1, conditions=(), target=None):
     sources['attack'].append(('Body development',stats['strength']*.5))
     if distance>1:
         sources['attack'] = []
-    attacks = {i:s['path'] for i,(p,s) in choices.items()
+    attacks = {i:affinity(i) for i,(p,s) in choices.items()
                if p.activation=='strike' and p.range_m>=distance}
     upfront = strike = upkeep = 0
     inactive = []
@@ -341,12 +351,12 @@ def preview(game, uids=(), *, distance=1, conditions=(), target=None):
                 continue
             strike += cost
         elif p.activation=='linked':
-            if spec['path'] not in attacks.values():
+            if affinity(ident) not in attacks.values():
                 inactive.append(ident)
                 continue
             strike += cost
             for other,path in attacks.items():
-                if path==spec['path']:
+                if path==affinity(ident):
                     base = dict(choices[other][0].modifiers)['attack']
                     sources['attack'].append((ident+' + '+other,base*p.linked_pct/100))
         for key,value in p.modifiers:

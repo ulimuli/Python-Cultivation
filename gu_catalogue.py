@@ -106,10 +106,37 @@ def check(data):
         raise CatalogueError('Invalid Gu catalogue: check IDs, paths, effects and positive numeric values.') from exc
 
 
+# Temporary patterns have stable family IDs. Rank lives on each owned Gu,
+# exactly as it does for upgrades of named Gu. They never enter village pools.
+PATTERNS = dict(moon='Attack',needle='Needle',dart='Dart',blade='Blade',lance='Lance',
+                close='Melee',bite='Bite',bind='Bind',blast='Blast',charge='Charge',
+                stealth='Ambush',pulse='Pulse',jade='Defense',skin='Skin',wall='Wall',
+                guard='Guard',ward='Ward',focus='Focus',train='Training',convert='Cultivation',
+                heal='Healing',sense='Reconnaissance',hide='Concealment',step='Movement',
+                sprint='Sprint',link='Enhancement')
+
+
+def patterns(raw):
+    from economy import GROUPS
+    from stat_registry import ATTACKS
+    rows=[]
+    for path in GROUPS:
+        title=path.removesuffix(' path')
+        for style,label in PATTERNS.items():
+            ident='pattern_'+title.lower().replace(' ','_')+'_'+style
+            slot='attack' if style in ATTACKS else 'defense' if style in ('jade','skin','wall','guard','ward') else 'support'
+            effect=dict(combat_multiplier=1.25 if style=='link' else 1) if slot=='support' else dict(combat_buff=75)
+            rows.append(dict(id=ident,name=f'{title} {label} Gu',rank=1,slot=slot,feed_hours=12,
+                             path=path,
+                             affinity=path,pattern=style,**effect))
+    return check(dict(raw,worms=rows,local_gu=None,recipes=[]))['worms']
+
+
 @lru_cache(maxsize=1)
 def catalogue():
     try:
-        data=check(json.loads(CATALOGUE_PATH.read_text(encoding='utf-8')))
+        raw=json.loads(CATALOGUE_PATH.read_text(encoding='utf-8'))
+        data=check(raw)
         # Only the finite, validated mechanical catalogue is interned. Shared
         # definition IDs are used by every village; generated character and
         # settlement names remain ordinary reclaimable strings.
@@ -120,6 +147,9 @@ def catalogue():
                 for name in ('path','rarity','slot','role'):
                     if name in row:row[name]=intern(row[name])
             data[field]=canonical
+        data['patterns']=patterns(raw)
+        assert data['patterns'].keys().isdisjoint(data['worms'])
+        data['definitions']=data['worms'] | data['patterns']
         return data
     except (OSError, json.JSONDecodeError) as exc:
         raise CatalogueError(f'Cannot read {CATALOGUE_PATH.name}: {exc}') from exc

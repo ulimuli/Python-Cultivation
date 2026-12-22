@@ -87,7 +87,7 @@ def teams_panel(game, kind='Gu', offset=0, view='standings', recruit_offset=0):
             requirements = row['requirements']
             detail.set(f"No. {row['position']} | {row['completed']} completed / {row['failed']} failed | {row['earned']} stones earned\n"
                        f"Joining: Rank {requirements['rank']}, {requirements['merit']} merit, clan relation {requirements['relation']}.\n"+
-                       '\n'.join(f"{p['name']} | ID {p['serial']} | Rank {p['rank']} | {p.get('role','member')} | {p['job']}" for p in row['members']))
+                       '\n'.join(f"{p['name']} | Rank {p['rank']} | {p.get('role','member')} | {p['job']}" for p in row['members']))
     tree.bind('<<TreeviewSelect>>',select)
     wrapped(footer,text=getattr(game,'team_notice','')).pack(fill='x',pady=3)
     ttk.Button(controls,text='Previous',state='normal' if offset else 'disabled',command=lambda:teams_panel(game,kind,max(0,offset-40))).pack(side='left')
@@ -139,7 +139,7 @@ def teams_panel(game, kind='Gu', offset=0, view='standings', recruit_offset=0):
     policy = tk.StringVar(value=party.get('policy','Balanced') if party else 'Balanced')
     ttk.Combobox(member_controls,textvariable=policy,values=('Balanced','Cautious','Ambitious'),state='readonly',width=11).pack(side='left',padx=4)
     ttk.Button(member_controls,text='Set policy',command=lambda:notice(network.set_policy(policy.get()))).pack(side='left',padx=3)
-    wrapped(recruiting,text='Recruit actual local residents. Their Gu must be fed and their current duties free. Only a group you lead can recruit or dismiss members.').pack(fill='x',pady=4)
+    wrapped(recruiting,text='Group leaders can recruit available residents with fed Gu.').pack(fill='x',pady=4)
     recruit_controls = ttk.Frame(recruiting); recruit_controls.pack(side='bottom',fill='x',pady=5)
     candidates = network.candidates(key,recruit_offset,40)
     candidate_count = network.candidate_count(key)
@@ -147,6 +147,7 @@ def teams_panel(game, kind='Gu', offset=0, view='standings', recruit_offset=0):
     for column,title,width in zip(('id','name','age','rank','job','available'),('Resident ID','Name','Age','Rank','Village job','Availability'),(95,235,55,55,170,250)):
         recruit_tree.heading(column,text=title,command=lambda c=column:sortable(recruit_tree,c,c in ('id','age','rank')))
         recruit_tree.column(column,width=width,minwidth=40)
+    recruit_tree.configure(displaycolumns=('name','age','rank','job','available'))
     for person in candidates:
         recruit_tree.insert('','end',iid=str(person['serial']),values=(person['serial'],person['name'],person['age'],person['rank'],person['job'],'Available' if person['available'] else person['reason']))
     ttk.Button(recruit_controls,text='Previous',state='normal' if recruit_offset else 'disabled',command=lambda:teams_panel(game,kind,offset,'recruit',max(0,recruit_offset-40))).pack(side='left')
@@ -215,9 +216,7 @@ def missions_panel(game):
     here = system.here()
     heading = here[1]['name'] if here else 'Travel to a village clan to view its contracts.'
     wrapped(panel, text=heading).pack(fill='x')
-    wrapped(panel, text='You and local groups claim the same funded postings. Deadlines continue while traveling; take one contract at a time. '
-            'Local contracts require accepting at the Mission Board, traveling to the site, doing the work, and returning to report before payment. '
-            'Caravan escorts follow their actual world journey. Group rewards are shared with living teammates.').pack(fill='x', pady=4)
+    wrapped(panel,text='Claim one contract at a time. Travel counts toward the deadline. Return to the issuing hall for payment.').pack(fill='x',pady=4)
     active = system.active
     text = (f"Active: {active['title']} | issuer: {active['clan_name']}\n"
             f"{max(0, (active['deadline']-system.now)/DAY):.1f} days left | {active['reward']} primeval stones reserved\n"
@@ -240,14 +239,18 @@ def missions_panel(game):
     chooser.bind('<<ComboboxSelected>>',filtering)
     columns = ('title', 'rank', 'reward', 'merit', 'days')
     tree = table(available, columns, 8)
-    for column, title, width in zip(columns, ('Assignment', 'Gu rank', 'Primeval stones', 'Member merit', 'Days left'),
+    for column, title, width in zip(columns, ('Assignment', 'Gu rank', 'Your stones', 'Your merit', 'Days left'),
                                     (320, 65, 125, 105, 85)):
         tree.heading(column, text=title, command=lambda c=column: sortable(tree, c, c != 'title'))
         tree.column(column, width=width, minwidth=40)
-    for offer in offers:
+    from missions import personal_reward, posting_groups
+    for postings in posting_groups(offers):
+        offer=postings[0]
         if selected_kind != 'All' and offer['kind'] != selected_kind: continue
-        tree.insert('', 'end', iid=offer['id'], values=(offer['title'], offer['rank'], offer['reward'],
-                    offer['merit'], round((offer['deadline']-system.now)/DAY, 1)))
+        pay,merit,_=personal_reward(game,offer)
+        label=offer['title']+(f' ×{len(postings)}' if len(postings)>1 else '')
+        tree.insert('', 'end', iid=offer['id'], values=(label, offer['rank'], pay,
+                    merit, round((offer['deadline']-system.now)/DAY, 1)))
     detail = tk.StringVar(value='Select a posting for its work, duration, requirements and issuer. NPC groups claim postings as the world advances.')
     def selected(event=None):
         offer = next((o for o in offers if o['id'] == tree.focus()), None)
@@ -258,14 +261,25 @@ def missions_panel(game):
             from cultivation import rank_of
             gap = offer['rank']-rank_of(game.rea)
             risk = ('Above your rank' if gap>0 else 'At your rank' if gap==0 else 'Below your rank')
-            detail.set(risk+' · '+offer['reason']+'\n'+needs+duration+score+f"Issued by the {offer['role']}. "+
+            pay,merit,size=personal_reward(game,offer)
+            detail.set(f"{offer['reward']} stones for {size} · Your share {pay} stones and {merit} merit · "+risk+' · '+offer['reason']+'\n'+needs+duration+score+f"Issued by the {offer['role']}. "+
                        ('Clan members only.' if offer['member'] else 'Trusted outsiders may deliver goods.'))
+            if offer.get('kind') in ('watch','patrol','escort','discovery'):
+                from field_combat import health
+                from opening_story import food_plan
+                food=food_plan(game,7)
+                gap=f"Food gap in {food['days']:.1f} days" if food and food['missing'] else 'Food covers 7 days'
+                ready=game.gu.readiness()[2]
+                detail.set(detail.get()+f"\nHealth {health(game)} · {ready} · {gap}")
     tree.bind('<<TreeviewSelect>>', selected)
     details_box(footer,detail,height=4)
     status = wrapped(footer, text=getattr(game, 'mission_notice', ''))
     status.pack(fill='x', pady=4)
     def act(action):
         if action == 'accept':
+            if not tree.focus():
+                status.configure(text='Select a posting first.')
+                return
             message = game.plan_action('mission',{'ident':tree.focus()},label='Mission hall → site → report')
         elif action == 'complete':
             message = game.plan_action('mission',{'ident':system.active['id']}) if system.active else 'No active contract.'
@@ -285,9 +299,11 @@ def missions_panel(game):
     ttk.Button(buttons, text='Groups', command=game.show_teams).pack(side='left', padx=3)
     ttk.Button(buttons, text='Caravans', command=game.show_caravans).pack(side='left', padx=3)
     map_actions = ttk.Frame(footer); map_actions.pack(fill='x', pady=(0,4))
+    from territory_ui import panel as land_panel
+    ttk.Button(map_actions,text='Field jobs',command=lambda:land_panel(game)).pack(side='right',padx=3)
     def show_on_map(ident):
         if not ident:
-            status.configure(text='Select an available posting or working group to locate its actual assignment.')
+            status.configure(text='Select a posting or group to locate it on the map.')
             return
         game.loc_sys.show_mission_on_map(ident)
     def show_selected_on_map():
@@ -463,5 +479,20 @@ def prices_panel(game):
     wrapped(footer,text=f'Market treasury: {market.primeval_stones:,.3f} primeval stones. Prices shown are the next unit; full orders use their total quote.').pack(fill='x',pady=4)
     ttk.Button(footer,text='Caravans',command=game.show_caravans).pack(side='left',padx=3)
     ttk.Button(footer,text='Mission hall',command=game.show_missions).pack(side='left',padx=3)
+    from supply_orders import compare
+    ttk.Button(footer,text='Find sellers',command=lambda:compare(game,tree.focus())).pack(side='left')
+    def fill():
+        name=tree.focus()
+        if not name or name not in market.goods:return
+        shortage=max(0,demand.get(name,0)*30-market.goods[name]['amount'])
+        amount=min(shortage,game.gu.resource_count(market.goods[name]))
+        if not amount:
+            notice.configure(text='Select a 30-day shortage that you carry.')
+            return
+        notice.configure(text=game.plan_action('buy_resource',dict(item=name,quantity=amount,buying=False),
+                                              label=f'Deliver {amount} units of {name}'))
+    ttk.Button(footer,text='Supply shortage',command=fill).pack(side='left')
+    notice=ttk.Label(footer)
+    notice.pack(side='left')
     ttk.Button(footer,text='Refresh prices',command=lambda:prices_panel(game)).pack(side='left',padx=3)
     game.price_tree = tree

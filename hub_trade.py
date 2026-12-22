@@ -537,8 +537,7 @@ class HubTrade:
             # Keep food for specimens staying in the convoy through the return.
             retained = sum(n*math.ceil((days+2)*24/game.gu.data['worms'][ident]['feeding']['interval_hours'])
                            for ident,n in shipment['gu_cargo'].items()
-                           if resource(game.gu.data['worms'][ident]['path'],game.gu.data['worms'][ident]['rank'],
-                                       game.gu.data['worms'][ident]['rarity'])['item'] == name)
+                           if game.gu.food_resource(game.gu.data['worms'][ident])['item'] == name)
             self._sell_resource(shipment,market,name,min(need,max(0,count-retained)),name == food_name)
         record = game.gu.state['markets'][target_key]
         gu_needs = market_gu.trade_demands(game.gu,market,
@@ -562,7 +561,9 @@ class HubTrade:
         local_reserves = market.demand(14)
         incoming=self.incoming_totals(shipment['source']);room=max(0,shipment['capacity']-sum(cargo.values()))
         from economy import _native
-        kernel=getattr(_native,'monthly_return_buy',None);applied=NotImplemented
+        exports=getattr(market,'outpost_paths',())
+        kernel=None if exports else getattr(_native,'monthly_return_buy',None)
+        applied=NotImplemented
         if (kernel is not None and market.monthly_prices is not None and home.monthly_prices is not None
             and _standard_prices(market) and _standard_prices(home)
             and getattr(self._buy_resource,'__func__',None) is HubTrade._buy_resource
@@ -573,7 +574,7 @@ class HubTrade:
             applied=kernel(market,home,shipment,home_needs,local_reserves,incoming,target_key in self.hubs,route['risk'])
         if applied is NotImplemented:
             for name,entry in market.goods.items():
-                if target_key not in self.hubs and entry['category'] != market.specialty and name != food_name:
+                if target_key not in self.hubs and entry['category'] != market.specialty and entry['category'] not in exports and name != food_name:
                     continue
                 if name not in home.goods:home.accept_inventory([dict(entry,amount=1)])
                 spare = max(0,entry['amount']-local_reserves.get(name,0))
@@ -614,7 +615,7 @@ class HubTrade:
             if not count:
                 continue
             definition = game.gu.data['worms'][ident]
-            entry_spec = resource(definition['path'],definition['rank'],definition['rarity'])
+            entry_spec = game.gu.food_resource(definition)
             name = entry_spec['item']
             if not cargo.get(name,0):
                 continue
@@ -624,7 +625,7 @@ class HubTrade:
         # Buying provisions uses the same marginal prices and finite purse.
         for ident,count in shipment['gu_cargo'].items():
             definition = game.gu.data['worms'][ident]
-            name = resource(definition['path'],definition['rank'],definition['rarity'])['item']
+            name = game.gu.food_resource(definition)['item']
             need = max(0,count*math.ceil((days+2)*24/definition['feeding']['interval_hours'])-cargo.get(name,0))
             entry = market.goods.get(name)
             if entry:

@@ -9,7 +9,7 @@ LESSONS = (
     ('Nurture the wall', 'Assign Nurture aperture in Schedule and spend one hour practicing. Sea level and wall progress are different quantities.'),
     ('Recover primeval essence', 'Schedule rest to replenish essence naturally. Absorbing a primeval stone is faster and spends an actual stone; it can also be planned.'),
     ('Arrange a student day', 'Classes and practice take time. Sleep, meals and rest still need space. Set the student schedule, then use time controls to cultivate.'),
-    ('Gu handling and martial fundamentals', 'Claim an available Rank 1 academy Gu and its feeding materials. The academy draws 80% from local production and 20% from village inventory. Refine it, feed matching path, rank and rarity materials, and practice its combat effect. Then answer the footwork exercise: protect your guard and balance.'),
+    ('Gu handling and martial fundamentals', 'Claim an available Rank 1 academy Gu and its feeding materials. The academy draws 80% from local production and 20% from village inventory. Refine it, feed Common materials of its path and rank, and practice its combat effect. Then answer the footwork exercise: protect your guard and balance.'),
     ('Clan stores and contribution', 'Clan resources are finite. Contribution is spendable, while lifetime merit records service. Students first practice accounting before taking paid field contracts.'),
     ('Form a study group', 'Work with four living classmates or junior Gu Masters. Keep their names and identities: your group can continue together after graduation.'),
     ('Supervised village assignment', 'Your five-person group performs a real village delivery or workshop duty. Materials leave your inventory; the clan pays the small reward from its treasury.'),
@@ -204,7 +204,7 @@ def panel(game):
     footer = ttk.Frame(parent); footer.pack(side='bottom',fill='x')
     index = state['lesson']; title,text = LESSONS[index]
     if state.get('journey') and index == 7:
-        title,text = 'Supervised field patrol', 'Accept the wolf-trail patrol at the Mission Board. Walk to the site with your classmates, scout, fight or retreat, and return to report. Then debrief with your instructor.'
+        title,text = 'Supervised field patrol', 'Accept the wolf-trail patrol at the Mission Board. Walk to the site with your classmates, resolve combat automatically and return to report. Then debrief with your instructor.'
     wrapped(parent,text=title,font=('Courier New',14)).pack(fill='x',pady=8)
     wrapped(parent,text=text).pack(fill='x',pady=8)
     ctx,message = context(game)

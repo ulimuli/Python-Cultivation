@@ -10,7 +10,7 @@ def money(amount):
 
 
 def balance(amount):
-    return f'Primeval stones: {amount:,}'
+    return 'Primeval stones: '+(f'{amount:,.2f}'.rstrip('0').rstrip('.') if abs(amount)>=.01 else f'{amount:,}')
 
 
 class PrimevalWallet:

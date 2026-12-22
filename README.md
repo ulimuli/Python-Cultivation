@@ -2,8 +2,41 @@
 
 A letter-based cultivation game inspired by the Gu world of *Reverend Insanity*.
 
-[Update 1 — The Mortal World](CHANGELOG.md) covers mortal ranks 1–5, individual
-Gu Masters, the wilderness economy and the new save format. Start a fresh world.
+[Update 2 — Foundations of the Mortal World](CHANGELOG.md) connects mortal
+cultivation, automatic encounters, Gu upkeep and [territorial expansion](TERRITORY.md).
+Start a fresh world for this build.
+
+## First steps in Update 2
+
+1. Choose visibility, death rules, starting beast numbers, outpost yields,
+   border aggression and discovery frequency during character creation.
+2. Follow the Journal through the academy. Prepare your loadout in Inventory.
+   Combat resolves automatically. Review the latest spar or patrol in **Menu → Monthly report**.
+3. In **Inventory → Care & refinement → Feeding**, inspect shared shortages
+   and set a reserve order with a monthly budget and protected savings.
+4. After graduation, inspect a world tile and open **Territory**. Plan a journey,
+   survey for caches, gather materials or invest in a holding.
+5. Check the clan storehouse for supplies and use **Find sellers** to locate
+   missing upgrade materials. Advance time to execute planned journeys.
+
+**Open** shows all land. **Survey** shows geography and hides remote resource
+reports. **Fog** also conceals distant terrain. Travelling reveals a two-tile
+radius. These controls cover map layers and material reports. Other records,
+including clan and route lists, can still name distant places.
+
+**Succession** offers another existing master or a fresh independent life.
+**Reload only** ends the character and lets you load a previous save.
+**Permanent** records death in the active slot when the end-of-life panel opens.
+Other slots, backups and earlier autosaves remain separate.
+
+<details>
+<summary>Preview the territory and feeding screens</summary>
+
+![Territory, development limits and field actions](Images/Update2-Territory.png)
+
+![Monthly food coverage and reserve orders](Images/Update2-Reserve.png)
+
+</details>
 
 ## Run
 

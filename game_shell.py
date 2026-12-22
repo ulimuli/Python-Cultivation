@@ -36,8 +36,8 @@ class GameShell:
         self.navigation=ttk.Frame(self.host,padding=(9,2));self.navigation.grid(row=1,column=0,sticky='ew')
         self.nav_buttons=[]
         for label,command in [('Character',game.show_character),('Aperture',game.show_aperture),
-                              ('Gu worms',game.show_gu),('Clan',lambda:game.sects(0)),
-                              ('Groups',game.show_teams),('Missions',game.show_missions),('Journal',game.show_journal),
+                              ('Inventory',game.inventory),('Map',game.show_world_overview),
+                              ('Missions',game.show_missions),('Journal',game.show_journal),
                               ('Schedule',game.time_manager)]:
             button=ttk.Button(self.navigation,text=label,command=command,style='Nav.TButton')
             button.pack(side='left');self.nav_buttons.append(button)
@@ -45,9 +45,10 @@ class GameShell:
         menu_button.pack(side='right',padx=3)
         menu=self.menu=tk.Menu(menu_button,tearoff=False)
         menu_button.configure(menu=menu)
+        from territory_ui import panel as territory_panel
+        from monthly_report import show as report
         for label,command in [('Settings',game.show_settings),('Save (Ctrl+S)',lambda:game.save_game(background=True)),
-                               ('Inventory',game.inventory),
-                               ('Academy',game.show_academy),('Fight / spar',game.combat),
+                               ('Monthly report',lambda:report(game)),('Territory',lambda:territory_panel(game)),('Academy',game.show_academy),('Map',game.show_world_overview),('Fight / spar',game.combat),
                                ('Breakthrough',game.realms),('Caravans',game.show_caravans),
                                ('Character',game.show_character),('Clan',lambda:game.sects(0)),
                                ('Groups',game.show_teams),('Missions',game.show_missions)]:
@@ -69,6 +70,7 @@ class GameShell:
         game.map_details.pack(side='left',fill='both',expand=True)
         scroll=ttk.Scrollbar(detail_host,command=game.map_details.yview);scroll.pack(side='right',fill='y')
         game.map_details.configure(yscrollcommand=scroll.set)
+        ttk.Button(self.context,text='Clan territory',command=lambda:territory_panel(game,getattr(game,'selected_tile',None))).pack(fill='x')
         ttk.Button(self.context,text='Your location',command=game.loc,style='Primary.TButton').pack(fill='x')
         self.outliner=ttk.Frame(self.stage,padding=12,relief='solid',borderwidth=1)
         line=ttk.Frame(self.outliner);line.pack(fill='x')
@@ -79,7 +81,7 @@ class GameShell:
         self.outliner_scroll.pack(fill='both',expand=True)
         self.outliner_body=self.outliner_scroll.content
         ttk.Separator(self.outliner_body).pack(fill='x',pady=8)
-        ttk.Label(self.outliner_body,text='Academy & journal',style='Accent.TLabel').pack(anchor='w')
+        ttk.Label(self.outliner_body,text='Journal',style='Accent.TLabel').pack(anchor='w')
         game.objective_label=ttk.Label(self.outliner_body,text='',wraplength=190)
         game.objective_label.pack(fill='x',pady=(5,2))
         ttk.Button(self.outliner_body,text='Continue',command=game.show_journal).pack(fill='x',pady=5)
@@ -246,7 +248,7 @@ class GameShell:
                 home=clan_key(g.cur_loc,tribe['name'])
                 network=g.loc_sys.caravans
                 incoming=list(network.target_shipments(home))
-                lines=[f'{len(incoming)} incoming caravans'] if incoming else ['No incoming caravans']
+                lines=['1 incoming caravan' if len(incoming)==1 else f'{len(incoming)} incoming caravans'] if incoming else ['No incoming caravans']
                 for shipment in sorted(incoming,key=lambda s:s['arrival_day'])[:2]:
                     source=shipment['source'].split(':',1)[-1]
                     lines.append(f"{source} · {max(0,shipment['arrival_day']-key[0])}d")

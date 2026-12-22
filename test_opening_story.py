@@ -203,10 +203,10 @@ class OpeningStoryTests(unittest.TestCase):
             self.assertIn(story.scene(g),('feeding','spar'))
             if story.scene(g)=='feeding':ui.plan(g,'feed',dict(uid=uid),place='Clan Academy')
             self.assertEqual(story.scene(g),'spar')
-            self.assertIn('Watch',field.start_spar(g))
+            self.assertIn('rounds',field.start_spar(g))
             for _ in range(40):
                 if not field.active(g):break
-                field.turn(g,'counter' if field.state(g)['battle']['round']%3==1 else 'guard')
+                field.turn(g,'counter' if field.intent(field.state(g)['battle'])=='lunging' else 'guard')
             self.assertEqual(story.scene(g),'nurture')
             if not g.academy['practiced']:ui.plan(g,'cultivate',dict(seconds=HOUR))
             for answer in (None,None,None,'guard','merit'):

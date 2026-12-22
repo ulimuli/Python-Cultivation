@@ -109,7 +109,7 @@ def render_frame(economy, terrain, request, previous=None, checkpoint=None):
                     glyph = symbol(coord,tile,request.mode,request.group)
                     foreground = color(coord,tile,request.mode,glyph)
                     if tile not in 'CNSEW':
-                        if request.mode in ('Resource rank','Tribes') and glyph in '123456789':
+                        if request.mode in ('Resource rank','Tribes','Land ceiling') and glyph in '123456789':
                             foreground = ('#9cbfa6','#75c8a0','#64bed1','#889feb',
                                           '#b298e8','#d49bdc','#e9b981','#e7cb74','#fff1a2')[int(glyph)-1]
                         elif request.mode == 'Danger':

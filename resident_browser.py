@@ -206,7 +206,7 @@ class ResidentTable(ttk.Frame):
         ttk.Button(navigation, text='Go', command=self.jump_to_row).pack(side='left')
         listing = ttk.Frame(self)
         listing.pack(fill='both', expand=True)
-        self.tree = ttk.Treeview(listing, columns=COLUMNS, show='headings', height=9)
+        self.tree = ttk.Treeview(listing, columns=COLUMNS, displaycolumns=COLUMNS[1:], show='headings', height=9)
         for column, width in zip(COLUMNS, (75, 195, 45, 65, 85, 75, 135)):
             self.tree.heading(column, text=column.title(), command=lambda column=column: self.sort_by(column))
             self.tree.column(column, width=width, minwidth=35)

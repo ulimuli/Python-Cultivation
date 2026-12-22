@@ -1,4 +1,4 @@
-"""Exact pre-optimization ledgers and live inputs for cached feeding curves."""
+"""Exact common-food ledgers and live inputs for cached feeding curves."""
 import copy
 import hashlib
 import json
@@ -11,14 +11,14 @@ from population import VillagePopulation
 from resident_gu import ResidentGu
 
 
-# Format 22 snapshots verified against daily, batched and reloaded ledgers. These include
+# Common-only upkeep snapshots verified against daily, batched and reloaded ledgers. These include
 # every resident, ownership range, hungry/lost worm, stock and finite wallet.
 ORACLES = (
-    {0: '4104a44ef5d87ddb1457b79c59b43dbcc5156e403fe7e73da95253741ec6d421',
-     1: '2f36af6af4c96a4c96205e92615a8398e44d767fa567f39fee45cfc979af732d',
-     9: '086857a572dd5d17cc6da16a870613c2d3fe6272067350fdbbbb332eb541f39a',
-     35: 'f17b153f1c99db23f67c40b9f8847048c09866513cd5c7890d326c9f29b18d67',
-     380: '6e47a6394e79966154302f2a04851f74e442f5c7e042b0ab82eaac99c2d5c71d'},
+    {0: '277bb18eea717c87bda4ff16d55a6626bce79bb432c65b083b3ae4c9a75ae91c',
+     1: '5c2fe2395ff76f865245f22b8133a887bb4246751226df3add14f8de6697dc87',
+     9: 'c9a0303e0f4d13b4cb136b2bb81c22c1cf9adb2446b17808287d25eb0e7e9cb8',
+     35: '20a1d8077cc3b4ffbbd5c373025ff09ec7a61750df87289b93ca5fa4ac2402da',
+     380: 'e6bb08de0561ef2b7f87f300b9f8f56d7992a498c14339a7444c63826ee25212'},
     {0: 'ecb38651d29297d7b19427f148501e8d6f66ac8d1a995a2e279a8d378152f6c5',
      1: '06bfbf04fc57361552496b1521b058bcb1f56295dcc3e7b39df6ba6672802be1',
      9: 'ec513f99464fc315a95da240fba1d122808defce801df0d4bdb591e1968d7434',
@@ -72,7 +72,7 @@ def saved_continuation(market, index):
 
 
 class FeedingQuoteTests(unittest.TestCase):
-    def test_daily_batched_and_saved_ledgers_match_before_optimization(self):
+    def test_daily_batched_and_saved_ledgers_match_reference(self):
         for index,expected in enumerate(ORACLES):
             daily,batched = market_case(index),market_case(index)
             restored = None

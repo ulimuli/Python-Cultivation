@@ -76,7 +76,7 @@ class Starting:
        A thousand paths. One life to cultivate.
 '''
         tk.Label(frame,text=title,font=('Courier New',15),fg=colors['accent'],bg=colors['bg'],justify='left').pack(pady=12)
-        tk.Label(frame,text='Choose a save slot',font=('Courier New',13),fg=colors['fg'],bg=colors['bg']).pack(pady=8)
+        tk.Label(frame,text='Choose where to save this life',font=('Courier New',13),fg=colors['fg'],bg=colors['bg']).pack(pady=8)
         for slot in range(1,4):
             path=self.save_dir / f'slot_{slot}.json'
             label='Empty'
@@ -85,9 +85,6 @@ class Starting:
             tk.Radiobutton(frame,text=f'Slot {slot}  -  {label}',variable=self.slot,value=slot,
                            bg=colors['bg'],fg=colors['fg'],selectcolor=colors['selected'],activebackground=colors['selected'],
                            activeforeground=colors['fg'],anchor='w').pack(fill='x',pady=5)
-        row=ttk.Frame(frame); row.pack(pady=15)
-        ttk.Label(row,text='Character name:').pack(side='left',padx=8)
-        ttk.Entry(row,textvariable=self.name,width=26).pack(side='left')
         buttons=ttk.Frame(frame); buttons.pack(pady=10)
         for index,(label,command) in enumerate([('New Game',self.new_game),('Load Game',self.load_game),
                                                 ('Options',self.options_screen),('Quit',self.quit)]):
@@ -115,8 +112,10 @@ class Starting:
         from ui_layout import ScrollPane
         world_scroll=ScrollPane(tabs);world=ttk.Frame(world_scroll.content,padding=15)
         world.pack(fill='both',expand=True)
+        advanced=ttk.Frame(tabs,padding=15)
+        advanced.columnconfigure(1,weight=1)
         display=ttk.Frame(tabs,padding=15)
-        tabs.add(world_scroll,text='World'); tabs.add(display,text='Map')
+        tabs.add(world_scroll,text='World'); tabs.add(advanced,text='Advanced world'); tabs.add(display,text='Map')
         self.options_vars={key:tk.StringVar(self.parent) for key in
                            ('width','height','settlements','population_multiplier','seed','map_font_size','map_detail')}
         self.options_preset=tk.StringVar(self.parent)
@@ -143,16 +142,16 @@ class Starting:
             widget.grid(row=row,column=1,sticky='ew',pady=(6,0))
             ttk.Label(form,text=help_text,wraplength=640,justify='left').grid(
                 row=row+1,column=0,columnspan=2,sticky='w',pady=(2,3))
-        field(world,1,'Map width (tiles)','width',limits=(24,100000),help_text='24–100,000 tiles. Each tile spans 10 km.')
-        field(world,3,'Map height (tiles)','height',limits=(24,100000),help_text='Set width and height independently for a custom world.')
-        field(world,5,'Settlements','settlements',values=('100','500','1000','3000','5000','10000'),
+        field(advanced,1,'Map width (tiles)','width',limits=(24,100000),help_text='24–100,000 tiles. Each tile spans 10 km.')
+        field(advanced,3,'Map height (tiles)','height',limits=(24,100000),help_text='Set width and height independently for a custom world.')
+        field(advanced,5,'Settlements','settlements',values=('100','500','1000','3000','5000','10000'),
               help_text='5–10,000 villages and market cities, spread across the five regions.')
-        field(world,7,'Population multiplier','population_multiplier',values=('1','2','5','10','25','50','100','500','1000'),
+        field(advanced,7,'Population multiplier','population_multiplier',values=('1','2','5','10','25','50','100','500','1000'),
               help_text='1–1,000× the usual village population. Every settlement runs its full economy.')
         field(world,9,'World seed','seed',help_text='Leave blank for a random world. The same seed and world settings repeat its geography.')
         self.options_summary=ttk.Label(world,wraplength=640,justify='left')
         self.options_summary.grid(row=11,column=0,columnspan=2,sticky='w',pady=10)
-        ttk.Label(world,text='Applies to new games. Larger worlds take longer to simulate.',wraplength=640,justify='left').grid(
+        ttk.Label(world,text='Larger worlds take longer to create and advance. Existing worlds stay the same.',wraplength=640,justify='left').grid(
                       row=12,column=0,columnspan=2,sticky='w',pady=3)
         field(display,0,'Map letter size','map_font_size',limits=(6,32),
               help_text='6–32 points. This is your starting letter size and the main map’s 100% zoom.')
@@ -406,6 +405,17 @@ class Starting:
                   justify='left').grid(row=world_row,column=0,columnspan=2,sticky='w',padx=10,pady=6)
         ttk.Button(fields,text='World options',command=lambda:self.options_screen(return_to_creator=True)).grid(
             row=world_row,column=2,padx=5)
+        from world_rules import VISIBILITY,DEATH,OPTIONS,DENSITY
+        if not preserve or not hasattr(self,'world_visibility'):
+            self.world_visibility=tk.StringVar(self.parent,value='Open')
+            self.world_death=tk.StringVar(self.parent,value='Succession')
+            self.world_tuning={key:tk.StringVar(self.parent,value='Normal') for key in OPTIONS}
+        settings=[('World visibility',self.world_visibility,VISIBILITY),('After death',self.world_death,DEATH)]
+        settings.extend((label,self.world_tuning[key],DENSITY) for key,label in OPTIONS.items())
+        for index,(label,var,choices) in enumerate(settings,1):
+            ttk.Label(fields,text=label).grid(row=world_row+index,column=0,sticky='w',padx=10)
+            ttk.Combobox(fields,textvariable=var,values=choices,state='readonly',width=28).grid(row=world_row+index,column=1)
+        ttk.Label(content,text='Survey reveals terrain. Fog hides unexplored land. Travel reveals two tiles around you.\nPermanent saves the end of this life to the active slot. Reload only allows earlier saves.',wraplength=660).pack()
         family=ttk.LabelFrame(content,text='Birth and family',padding=12); family.pack(fill='x',pady=10)
         for origin in ORIGINS:
             ttk.Radiobutton(family,text=origin,variable=self.creator_origin,value=origin).pack(side='left',padx=10)
@@ -428,6 +438,8 @@ class Starting:
         except ValueError as exc:
             self.creator_error.config(text=str(exc))
             return
+        character['world_rules']=dict(visibility=self.world_visibility.get(),death=self.world_death.get())
+        character['world_rules'].update({key:var.get() for key,var in self.world_tuning.items()})
         self.launch(character=character)
 
     def load_game(self, path=None):

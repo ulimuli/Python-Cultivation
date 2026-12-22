@@ -196,7 +196,7 @@ class PopulationIntegrationTests(unittest.TestCase):
             self.assertLess(loc.primeval_stones, 1000)
             self.assertEqual(game.primeval_stones, loc.primeval_stones)
             self.assertEqual(loc.primeval_stones + market.primeval_stones, before)
-            self.assertEqual(game.wallet_label['text'], f'Primeval stones: {loc.primeval_stones:,}')
+            self.assertEqual(game.wallet_label['text'], 'Primeval stones: '+f'{loc.primeval_stones:,.2f}'.rstrip('0').rstrip('.'))
             self.assertFalse(game.daily_schedule['orders'])
             self.assertEqual(capture(game)['local']['primeval_stones'], loc.primeval_stones)
         finally:

@@ -165,6 +165,9 @@ class AperturePanel(ttk.Frame):
                                 'Recover from vital Gu backlash.' if strain else
                                 'Resolve your breakthrough to advance.' if progress >= required else
                                 f'{max(0,required-progress):g} progress to the next stage')
+            if progress<required and capacity and self.game.bls and not strain and not blocked:
+                hours=(required-progress)*6000/(self.game.bls*capacity)
+                detail+=f' · {hours:.1f}h at full ordinary nurture rate'
             if energy and not blocked and not (limit and progress >= required):
                 detail += f' · Costs {energy} essence and {price} stones'
             texts = (f'Rank {rank}', STAGES[stage], f'{grade(capacity)} grade', f'{capacity:g}% capacity',

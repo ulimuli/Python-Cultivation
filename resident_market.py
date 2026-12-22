@@ -31,7 +31,7 @@ def buy(row,market,name,count):
 
 
 def food(spec):
-    return resource(spec['path'],spec['rank'],spec['rarity'])['item']
+    return resource(spec['path'],spec['rank'])['item']
 
 
 def feed(row,now):
@@ -61,7 +61,7 @@ def sell_gu(row,market,shop,now):
     if bid<=0 or bid>market.primeval_stones:
         return False
     if row['feed']:
-        item = resource(spec['path'],spec['rank'],spec['rarity'],amount=row['feed'])
+        item = resource(spec['path'],spec['rank'],amount=row['feed'])
         row['wallet'],n,_,_ = market.trade([item],row['wallet'],item['item'],row['feed'],False)
         row['feed'] -= n
         if row['feed']:
@@ -88,7 +88,8 @@ def visit(row,market,shop,g,now,student=False,stocked=None):
         spec = worms[current]
         terms = spec['feeding']
         need = ceil(720/terms['interval_hours'])*terms['amount']
-        row['feed'] += buy(row,market,food(spec),need-row['feed'])
+        from gu_food import buy_meals
+        row['feed'] += buy_meals(spec,need-row['feed'],lambda item,n:buy(row,market,item['item'],n))
         feed(row,now)
         if row['feed'] < need or row['retired']:
             sell_gu(row,market,shop,now)

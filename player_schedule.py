@@ -501,6 +501,8 @@ class PlayerSchedule:
         if hasattr(g,'root'):g.arrive_with_caravan(coord,target)
         else:
             g.current_map.player_pos=g.cur_loc=coord;g.loc_nr=2;g.place='Settlement'
+            from world_rules import visit
+            visit(g)
             local.update_place('Settlement');local.place_nr=2;local.col_list_update(coord)
             local.cur_col=target.split(':',1)[1];local.cur_plc='Caravan Hall';local.ensure_collections()
         result=g.missions._close(success,f'Convoy delivered {delivered} units; {lost} lost. Escort settled.')
@@ -585,6 +587,8 @@ class PlayerSchedule:
                 return message if count else 'Blocked: '+message
             if op=='world_step':
                 target=tuple(order['target']);g.current_map.player_pos=target;g.cur_loc=target
+                from world_rules import visit
+                visit(g)
                 terrain=g.current_map.get_player_terrain();g.loc_nr=int(terrain) if terrain.isdecimal() else 0
                 from geography import TERRAIN_NAMES
                 g.place=TERRAIN_NAMES.get(terrain,'Wilderness');local=g.loc_sys
@@ -615,7 +619,8 @@ class PlayerSchedule:
             if worm['rank']>=5 or rank_of(g.rea)<worm['rank']+1:return 'Reach the next mortal cultivation rank before upgrading.'
             if not g.gu.usable(uid):return 'An upgrade needs a refined, fed Gu and no backlash.'
             terms=g.gu.upgrade_terms(uid)
-            if g.gu.resource_count(terms['material'])<terms['amount']:return 'Obtain the higher-rank upgrade materials first.'
+            for item,n in terms['inputs']:
+                if g.gu.resource_count(item)<n:return f"Upgrade needs {n} units of {item['item']}."
             if g.loc_sys.primeval_stones<terms['stones'] or g.gu.energy()<terms['essence']:return 'Insufficient stones or essence for the upgrade.'
         if op=='work':
             from employment import can_work

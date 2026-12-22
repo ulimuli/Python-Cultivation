@@ -14,7 +14,7 @@ from monthly_prices import gu_price
 
 def initial(now=0, school=False):
     return dict(version=4,last_time=int(now),next_id=0,worms={},vital=None,vital_chosen=False,
-                auto_feed=True,auto_buy=True,markets={},enriched=0.0,enriched_level=None,
+                auto_feed=True,auto_buy=True,higher_food=True,portions={},markets={},enriched=0.0,enriched_level=None,
                 strength=0,strain_until=0,attempts=0,history=[],loadout=dict(attack=None,defense=None,support=None),
                 school=dict(required=school,claimed=False,refined=False,fed=False,used=False,
                             next_allowance=int(now)+7*DAY,allowance_paid=0,starter_food={},choices={}))
@@ -89,13 +89,49 @@ class GuNetwork:
 
     def acquire(self, definition, refined=False):
         uid = str(self.state['next_id']); self.state['next_id'] += 1
-        worm = dict(definition=definition,rank=self.data['worms'][definition]['rank'],
+        worm = dict(definition=definition,rank=self.data['definitions'][definition]['rank'],
                     refinement=100.0 if refined else 0.0,
                     last_refined=self.now,last_fed=self.now,missed_since=None,
-                    next_feed=self.now+int(self.data['worms'][definition]['feeding']['interval_hours']*3600),
+                    next_feed=self.now+int(self.data['definitions'][definition]['feeding']['interval_hours']*3600),
                     uses=0,practice=0)
         self.state['worms'][uid] = worm
         return uid
+
+    def pattern_quote(self,ident,rank):
+        spec=self.data['patterns'][ident]
+        price=spec['market']['price']*5**(rank-1)
+        material=resource(spec['path'],rank,spec['rarity'])
+        here=self.here()
+        reason=''
+        if not self.game.aperture['awakened'] or rank>rank_of(self.game.rea):
+            reason=f'Reach Rank {rank} first.'
+        elif not here or self.game.loc_sys.cur_plc!='Clan Academy':
+            reason='Visit the Clan Academy to commission this Gu.'
+        elif len(self.state['worms'])>=10000:
+            reason='Your Gu ledger is full.'
+        elif self.game.loc_sys.primeval_stones<price:
+            reason=f'You need {price:,} stones.'
+        elif self.resource_count(material)<1:
+            reason='Bring one unit of '+material['item']+'.'
+        return price,material,reason
+
+    def commission(self, ident, rank):
+        """One matched material and the standard base price. No market stock is created."""
+        spec=self.data['patterns'].get(ident)
+        if not spec or type(rank)!=int or not 1<=rank<=5:return 'Choose a mortal rank and a pattern.'
+        price,material,reason=self.pattern_quote(ident,rank)
+        if reason:return reason
+        here=self.here()
+        if not self.consume_resource(material,1):return 'Bring one unit of '+material['item']+'.'
+        self.game.loc_sys.primeval_stones-=price
+        here[1]['market'].primeval_stones+=price
+        uid=self.acquire(ident)
+        self.state['worms'][uid]['rank']=rank
+        self.state['worms'][uid]['next_feed']=self.now+self.spec(uid)['feeding']['interval_hours']*3600
+        message=f"Received Rank {rank} {spec['name']}. Feed and refine it before use."
+        self.log(message)
+        self.game.refresh_stats()
+        return message
 
     def buy(self, definition, free=False):
         if not self.game.aperture['awakened']: return 'Awaken your aperture first.'
@@ -149,15 +185,16 @@ class GuNetwork:
 
     def spec(self, uid):
         worm = self.state['worms'][uid]
-        definition = self.data['worms'][worm['definition']]
-        result = dict(definition,rank=worm['rank'])
+        definition = self.data['definitions'][worm['definition']]
+        from gu_food import diet
+        result = dict(definition,rank=worm['rank'],feeding=diet(definition,worm['rank']))
         power = definition['use']['power']
         if definition['use']['kind'] == 'buff': power *= 4**(worm['rank']-definition['rank'])
         result['use'] = dict(definition['use'], power=power)
         return result
 
     def food_resource(self, spec):
-        return resource(spec['path'],spec['rank'],spec['rarity'])
+        return resource(spec['path'],spec['rank'])
 
     def resource_count(self, material):
         return sum(item['amount'] for item in self.game.user_items if item['item'] == material['item'])
@@ -196,10 +233,21 @@ class GuNetwork:
         if not auto and not teaching_meal and self.now < worm['next_feed']-interval//4 and worm['missed_since'] is None:
             return 'This Gu is still full. Feeding early cannot bank years of meals.'
         material = self.food_resource(spec)
-        if auto and self.state['auto_buy'] and trading and self.resource_count(material) < meal['amount']:
-            self.buy_resource(material['item'],meal['amount'])
-        if not self.consume_resource(material,meal['amount']):
-            return f"Needs {meal['amount']} unit of {material['item']} from your inventory."
+        from gu_food import feed_inventory
+        missing=feed_inventory(self,material,meal['amount'])
+        if missing and auto and self.state['auto_buy'] and trading:
+            for rank in range(spec['rank'],6 if self.state['higher_food'] else spec['rank']+1):
+                ratio=5**(rank-spec['rank'])
+                name=resource(spec['path'],rank)['item']
+                units=(missing+ratio-1)//ratio
+                if self.state.get('reserve'):
+                    from supply_orders import buy
+                    buy(self,name,units)
+                else:self.buy_resource(name,units)
+                missing=feed_inventory(self,material,meal['amount'])
+                if not missing:break
+        if missing:
+            return f"Needs {missing} unit(s) of {material['item']} from your inventory."
         worm.update(last_fed=self.now,next_feed=self.now+interval,missed_since=None)
         self.state['school']['fed'] = True
         return 'Fed the Gu with matching path materials.'
@@ -374,7 +422,26 @@ class GuNetwork:
         if not group:
             return int(self.body_power())
         s = preview(self.game,group)['stats']
-        return int(s['attack']+s['defense']*.5)
+        return int(s['attack'])
+
+    def readiness(self, distance=1):
+        from stat_registry import preview
+        group=self.ready_group()
+        report=preview(self.game,group,distance=distance)
+        stats=report['stats']
+        cost=stats['upfront']+report['upkeep']+report['strike']
+        gap=max(0,cost-stats['energy'])
+        if len(group)!=len(self.selected()):
+            message='Paused Gu · check food and control'
+        elif gap>1e-8:
+            message=f'Need {gap:.4g} more essence · cost {cost:.4g}'
+        elif not group:
+            message='No combat Gu equipped'
+        elif report['inactive']:
+            message='Check range and linked Gu'
+        else:
+            message=f'Ready · opening cost {cost:.4g} essence'
+        return report,cost,message
 
     def activate_combat(self, required=False):
         from stat_registry import preview
@@ -383,10 +450,9 @@ class GuNetwork:
             return False,'Ready a combat Gu before this field assignment.',0
         if len(chosen)!=len(self.selected()):
             return False,'A readied Gu is hungry or over capacity. Feed it or remove paused Gu in Inventory.',0
-        report = preview(self.game,chosen)
-        cost = report['stats']['upfront']+report['upkeep']+report['strike']
+        report,cost,message = self.readiness()
         if not self.spend(cost):
-            return False,'Recover essence before activating your readied combat Gu.',0
+            return False,'Recover essence. '+message,0
         for uid in chosen:
             if self.state['worms'][uid]['definition'] not in report['inactive']:
                 self.state['worms'][uid]['uses'] += 1
@@ -400,7 +466,8 @@ class GuNetwork:
         if worm is None or here is None: return 'Select a living Gu after arriving at a clan.'
         if self.game.academy['status'] == 'Student': return 'Keep your Gu for academy practice; trading it away is available after graduation.'
         if worm['missed_since'] is not None: return 'The merchant refuses a starving specimen.'
-        key,tribe = here; spec = self.data['worms'][worm['definition']]; stock = self.shop(key,tribe)
+        if worm['definition'] in self.data['patterns']:return 'Academy patterns cannot be resold.'
+        key,tribe = here; spec = self.data['definitions'][worm['definition']]; stock = self.shop(key,tribe)
         market = tribe['market']
         if (self.game.loc_sys.caravans.world_active and not getattr(market,'market_city',False)
                 and spec['path'] != market.specialty):
@@ -419,8 +486,10 @@ class GuNetwork:
 
     def upgrade_terms(self, uid):
         spec = self.spec(uid); terms = spec['upgrade']
-        scale = 4**(spec['rank']-self.data['worms'][spec['id']]['rank'])
-        return dict(terms,material=resource(spec['path'],spec['rank']+1,spec['rarity']),
+        scale = 4**(spec['rank']-self.data['definitions'][spec['id']]['rank'])
+        from gu_food import requirements
+        inputs=requirements(spec['path'],spec['rank']+1)
+        return dict(terms,inputs=inputs,material=inputs[0][0],amount=inputs[0][1],
                     stones=terms['stones']*scale)
 
     def upgrade(self, uid):
@@ -433,11 +502,12 @@ class GuNetwork:
         if rank_of(self.game.rea) < worm['rank']+1: return 'Reach the next Gu rank before upgrading it.'
         if not self.usable(uid): return 'Upgrading requires a refined, fed Gu and no aperture backlash.'
         terms = self.upgrade_terms(uid)
-        if self.resource_count(terms['material']) < terms['amount']:
-            return f"Upgrade needs {terms['amount']} unit(s) of {terms['material']['item']}."
+        for material,n in terms['inputs']:
+            if self.resource_count(material)<n:return f"Upgrade needs {n} unit(s) of {material['item']}."
         if self.game.loc_sys.primeval_stones < terms['stones'] or self.energy() < terms['essence']:
             return 'Insufficient primeval stones or essence for this upgrade.'
-        self.consume_resource(terms['material'],terms['amount']); self.spend(terms['essence'])
+        for material,n in terms['inputs']:self.consume_resource(material,n)
+        self.spend(terms['essence'])
         self.game.loc_sys.primeval_stones -= terms['stones']
         attempt = self.state['attempts']; self.state['attempts'] += 1
         success = stable_number(f'{self.game.loc_sys.world_economy.seed}:upgrade:{uid}:{worm["rank"]}:{attempt}')%100 < terms['success_percent']
@@ -467,7 +537,7 @@ class GuNetwork:
         inputs = []
         for definition,count in recipe['worms'].items():
             matches = [uid for uid,w in self.state['worms'].items() if w['definition'] == definition
-                       and w['rank'] == self.data['worms'][definition]['rank'] and self.usable(uid)]
+                       and w['rank'] == self.data['definitions'][definition]['rank'] and self.usable(uid)]
             matches.sort(key=lambda uid:(uid != self.state['vital'],int(uid)))
             if len(matches) < count: return 'The recipe requires all listed living, refined and fed Gu inputs.'
             inputs += matches[:count]
@@ -499,7 +569,7 @@ class GuNetwork:
     def next_event(self, end):
         times = [end]
         for worm in self.state['worms'].values():
-            spec = self.data['worms'][worm['definition']]
+            spec = self.data['definitions'][worm['definition']]
             times.append(worm['next_feed'] if worm['missed_since'] is None else worm['missed_since']+int(spec['feeding']['grace_hours']*3600))
         if self.state['school']['required'] and self.game.academy['status'] == 'Student':
             times.append(self.state['school']['next_allowance'])
@@ -508,6 +578,9 @@ class GuNetwork:
 
     def tick(self, trading=True):
         """Called at exact feeding/subsidy boundaries by the shared game clock."""
+        if trading and self.state.get('reserve'):
+            from supply_orders import restock
+            restock(self)
         hungry = []
         school = self.state['school']
         if school['required'] and self.game.academy['status'] == 'Student' and self.now >= school['next_allowance']:
@@ -522,7 +595,7 @@ class GuNetwork:
                     tribe['market'].primeval_stones -= paid; self.game.loc_sys.primeval_stones += paid
                     school['allowance_paid'] += paid
         for uid in sorted(list(self.state['worms']),key=lambda i:(i != self.state['vital'],int(i))):
-            worm = self.state['worms'][uid]; spec = self.data['worms'][worm['definition']]
+            worm = self.state['worms'][uid]; spec = self.data['definitions'][worm['definition']]
             if self.now < worm['next_feed']: continue
             if self.state['auto_feed'] and self.feed(uid,True,trading) == 'Fed the Gu with matching path materials.': continue
             if worm['missed_since'] is None:

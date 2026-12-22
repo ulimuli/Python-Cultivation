@@ -60,6 +60,7 @@ def build_new_game(name, character=None, seed=None, generation=7, progress=None,
     game.nm = name.strip()[:40] or 'Wanderer'
     if character is not None:
         game.character = copy.deepcopy(character)
+        rules=game.character.pop('world_rules',None)
         game.nm = game.character['name']
         game.gs = game.character['gender']
     local = _attach_systems(game, checkpoint)
@@ -91,7 +92,11 @@ def build_new_game(name, character=None, seed=None, generation=7, progress=None,
         report('Scheduling household markets, clan councils and habitat cycles...')
         configure_world(game,simulation_policy)
         from wilderness import new_world
-        game.wild = new_world(game)
+        game.wild = new_world(game,rules if character is not None else None)
+        if character is not None and rules:
+            from world_rules import visit
+            game.wild['rules']=rules
+            visit(game)
         report(f'All {total:,} settlements are ready. Entering your home village...')
         game._world_prepared = True
         return game

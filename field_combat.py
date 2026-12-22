@@ -75,9 +75,7 @@ def student_offer(game):
     return dict(id=f'{key}|hall|academy-patrol', hall=True,
                 student_patrol=True, clan=key, coord=list(game.cur_loc), clan_name=tribe['name'],
                 kind='watch', title='Supervised patrol: wolf tracks',
-                reason='Scout the wolf trail with your four classmates. Keep formation, '
-                       'use Gu deliberately, and return to this hall for payment. '
-                       'Retreat is allowed; surviving wolves keep their wounds.',
+                reason='Prepare your loadout and visit the trail with four classmates. Combat resolves automatically. Return here for payment.',
                 reward=10, merit=10, issuer=host['id'], role='Guard captain',
                 deadline=now(game)+7*DAY, rank=1, hours=1, duration=1,
                 member=True, security_gain=10)
@@ -91,7 +89,19 @@ def _begin(game, mode, enemy, power, hp, mission=None, term=0):
     value['battle'] = dict(mode=mode, enemy=enemy, power=power, enemy_hp=hp,
                            enemy_max=hp, round=0, status='active', mission=mission,
                            hp=100 if mode == 'spar' else value['hp'], log=[], scouted=False,term=term)
-    return 'Watch the opponent’s movement. Counter a lunge, guard under pressure, or use Gu for a stronger attack.'
+    return resolve(game)
+
+
+def resolve(game):
+    battle=state(game)['battle']
+    while active(game):
+        if battle['round']>=100:return _retreat(game,'Both sides are exhausted.')
+        before=battle['round']
+        result=turn(game,'gu')
+        if active(game) and battle['round']==before:
+            result=turn(game,'strike')
+    return f"{battle['enemy']} · {battle['round']} rounds · {battle['hp']} HP remaining. {result}"
+
 
 
 def start_spar(game):
@@ -136,21 +146,43 @@ def exchange(hp, enemy_hp, *, power, enemy_power, choice, telegraph, seed, defen
     attack, exposure = {'strike':(.24,.27), 'guard':(.13,.09),
                         'counter':(.38,.08) if telegraph == 'lunging' else (.15,.33),
                         'gu':(.38,.21)}[choice]
-    damage = max(4, int(power*attack)+roll)
-    incoming = max(1, int(enemy_power*exposure)-defense)
+    damage = max(4, int(power*attack)+roll) if power else 0
+    from stat_registry import matchup
+    covered=matchup(dict(attack=enemy_power,accuracy=100),dict(defense=defense,evasion=0))
+    incoming=max(1,int(covered['damage']*exposure/.4))
     enemy_hp = max(0, enemy_hp-damage)
     hp = max(0, hp-(incoming if enemy_hp else 0))
     return hp, enemy_hp, damage, incoming if enemy_hp else 0
 
 
-def _companions(game, mission):
-    if not mission:
-        return 0, 0
-    market = game.loc_sys.caravans.market(mission['clan'])
-    members = [market.population.resident(serial) for serial in mission.get('team', ())]
-    members = [p for p in members if p and market.resident_gu.ready(p['serial'])]
-    roles = set((game.teams.player or {}).get('roles', {}).values())
-    return sum(12+min(3,p['rank'])*3 for p in members), min(4,len(roles))
+def party_support(game,key,serials):
+    """Project the same personal equipment used in resident sparring, without advancing careers."""
+    from resident_life import get,practice,equip
+    from stat_registry import preview
+    market=game.loc_sys.caravans.market(key)
+    pop=market.population
+    attack=defense=0
+    for serial in serials:
+        person=pop.resident(serial)
+        if not person or not person['rank'] or not market.resident_gu.ready(serial):continue
+        row=get(pop,person,save=False)
+        if row['hurt']>now(game):continue
+        actor=practice(row,now(game),resting=bool(pop.unfed))
+        report=equip(actor,person,row)
+        stats=report['stats']
+        if stats['energy']+1e-9<stats['upfront']+report['upkeep']+report['strike']:
+            stats=preview(actor)['stats']
+        # Supporting a formation grants a fraction of each fighter's own stats.
+        attack+=stats['attack']*stats['tempo']*.15
+        defense+=stats['defense']*.15
+    return round(attack),round(defense)
+
+
+def intent(battle):
+    if battle['mode']=='spar' and not battle.get('term'):
+        return TELEGRAPHS[battle['round']%3]
+    seed=f"{battle['enemy']}:{battle.get('term',0)}:{battle['round']}"
+    return TELEGRAPHS[stable_number(seed)%len(TELEGRAPHS)]
 
 
 def turn(game, choice):
@@ -181,13 +213,23 @@ def turn(game, choice):
         ready, message, power = game.gu.activate_combat(required=True)
         if not ready:
             return message
-    bonus, defense = _companions(game, mission)
-    telegraph = TELEGRAPHS[battle['round'] % 3]
+    bonus, defense = party_support(game,mission['clan'],mission.get('team',())) if mission else (0,0)
+    telegraph = intent(battle)
+    if choice=='gu':
+        from stat_registry import matchup
+        stats=game.gu.readiness()[0]['stats']
+        defense+=stats['defense']
+        hit=matchup(stats,dict(defense=0,evasion=5))['hit']
+        if stable_number(f"{battle['enemy']}:{battle['round']}:hit")%100>=hit:
+            power=0
+            message+=' Missed.'
+
     hp, enemy_hp, dealt, received = exchange(battle['hp'],battle['enemy_hp'],
         power=power+bonus+5*int(battle['scouted']),enemy_power=battle['power'],choice=choice,telegraph=telegraph,
         seed=f'{battle["mission"]}:{battle["round"]}',defense=defense)
     battle.update(hp=hp,enemy_hp=enemy_hp,round=battle['round']+1)
-    message = f'{choice.title()}: dealt {dealt}, received {received}.'
+    message = (message+' ' if choice=='gu' else '')+f'{choice.title()} · dealt {dealt}, received {received}.'
+    if mission:message+=f' Group +{bonus} attack.'
     battle['log'] = (battle['log']+[message])[-10:]
     # One turn occupies one minute, using the same calendar and whole-world economy.
     from clan_offices import occupied_time
@@ -300,15 +342,14 @@ def npc_patrol(game, task):
     members = [pop.resident(s) for s in task['members']]
     members = [p for p in members if p and market.resident_gu.ready(p['serial'])]
     if len(members) < 3: return False
-    roles = set(task['roles'].values())
-    power = sum(12+15*p['rank'] for p in members)
+    power,cover=party_support(game,offer['clan'],task['members'])
     hp = 100
     turn_index = 0
     while hp > 25 and remaining and turn_index < 40:
         telegraph = TELEGRAPHS[turn_index % 3]
         choice = 'counter' if telegraph == 'lunging' else 'guard'
         hp,remaining,_,_ = exchange(hp,remaining,power=power,enemy_power=75,
-            choice=choice,telegraph=telegraph,seed=f'{offer["id"]}:{turn_index}',defense=min(4,len(roles)))
+            choice=choice,telegraph=telegraph,seed=f'{offer["id"]}:{turn_index}',defense=cover)
         turn_index += 1
     value['wild_packs'][band] = remaining
     success = remaining == 0

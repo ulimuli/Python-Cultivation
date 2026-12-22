@@ -18,7 +18,6 @@ class Inv_system:
         if getattr(getattr(self,'game',None),'shell',None) is not None:
             from gu_inventory import panel
             self.canvas=self.game.open_overlay('INVENTORY',wide=True)
-            ttk.Button(self.canvas,text='Gu & resources',command=self.game.show_gu).pack(side='bottom',anchor='e')
             materials=panel(self)
             self.inventory_filters=ttk.Frame(materials)
             self.inventory_filters.pack(fill='x',pady=10)
@@ -26,7 +25,7 @@ class Inv_system:
             self.category_filter=ttk.Combobox(self.inventory_filters,values=['Everything']+list(GROUPS),state='readonly',width=24)
             self.category_filter.set('Everything');self.category_filter.pack(side='left')
             self.category_filter.bind('<<ComboboxSelected>>',lambda event:self.inv_cat(self.category_filter.get()))
-            ttk.Label(materials,text=f'Primeval stones: {coins} · Actual prices depend on the village.',style='Muted.TLabel').pack(side='bottom',fill='x',pady=8)
+            ttk.Label(materials,text=f'Exact balance · {coins:,} primeval stones · Prices vary by village.',style='Muted.TLabel').pack(side='bottom',fill='x',pady=8)
             host=ttk.Frame(materials);host.pack(fill='both',expand=True)
             self.tree=ttk.Treeview(host,columns=('amount','value'),height=12)
             for key,title,width in (('#0','Resource',350),('amount','Amount',100),('value','Base value',100)):

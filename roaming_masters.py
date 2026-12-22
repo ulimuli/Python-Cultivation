@@ -122,6 +122,10 @@ def month_step(actor,month):
         goal = breakthrough(game) or 'Advanced to '+realm(game.rea).essence
     if game.rea == 20:
         goal = 'Mortal peak'
+    if not wounded:
+        if actor['starved']:goal='Seek replacement Gu'
+        elif short(actor):goal='Buy supplies'
+        elif load(actor)*2>=capacity(actor):goal='Sell loot'
     uids = game.gu.ready_group()
     report = preview(game,uids)
     stats = report['stats']
@@ -257,7 +261,8 @@ def shop_visit(actor,month,market,shop,home):
     feed = 0
     if not actor['starved']:
         spec = catalogue()['worms'][actor['gu']]
-        feed = buy(g.gu.food_resource(spec),3*feed_target(actor)-actor['food'])
+        from gu_food import buy_meals
+        feed = buy_meals(spec,3*feed_target(actor)-actor['food'],buy)
         actor['food'] += feed
     actor['stones'] = wallet.primeval_stones
     place = 'village' if home else 'market city'
@@ -321,10 +326,8 @@ def duel(game,rival,rival_hp,seed):
         for i,side in enumerate(sides):
             report = preview(side,groups[i])
             s = report['stats']
-            progress[i] += s['tempo']
-            count = int(progress[i])
-            progress[i] -= count
-            expense = report['upkeep']+count*report['strike']+(0 if turn else s['upfront'])
+            from stat_registry import round_terms
+            count,progress[i],expense=round_terms(report,progress[i],turn==0)
             if not side.gu.spend(expense):
                 groups[i] = []
                 s = preview(side)['stats']

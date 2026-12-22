@@ -112,7 +112,7 @@ def validate_ledgers(data, *, checkpoint=None):
             integer(shipment['capacity'],100000,10**32)
             for name,count in shipment['cargo'].items():
                 assert name in source['market']['goods'] and name in target['market']['goods']
-                assert source['market']['goods'][name]['rank'] <= 3
+                assert source['market']['goods'][name]['rank'] <= 5
                 integer(count,0,shipment['capacity'])
             assert sum(shipment['cargo'].values()) <= shipment['capacity']
             for ident,count in shipment['gu_cargo'].items():

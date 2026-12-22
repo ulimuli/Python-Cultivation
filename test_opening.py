@@ -200,7 +200,7 @@ class OpeningIntegrationTests(unittest.TestCase):
         self.assertIn('year',attend(g,'team'))
         # The course must carry feeding materials through its occupied year.
         spec = g.gu.spec(uid)
-        feeding = resource(spec['path'],spec['rank'],spec['rarity'],amount=1000)
+        feeding = resource(spec['path'],spec['rank'],amount=1000)
         held = next(i for i in g.user_items if i['item'] == feeding['item'])
         held['amount'] += feeding['amount']
         for _ in range(12): study(g)

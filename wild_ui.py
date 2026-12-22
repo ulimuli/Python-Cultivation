@@ -88,6 +88,8 @@ def show(local,target=None,result=''):
     elif target is None:
         if d['bounty']:
             lines.append('★ Hunt the leader · '+options[d['bounty']])
+        from territory_ui import panel as territory_panel
+        ttk.Button(buttons,text='Clan territory',command=lambda:territory_panel(game)).pack(fill='x')
         lines.append('Defense / Expansion votes · %d / %d'%tuple(d['council']))
         if d['war']:
             lines.append(f"Border conflict · {d['war']} months remaining")
@@ -143,11 +145,16 @@ def show(local,target=None,result=''):
             'Wild Gu · '+(game.gu.data['worms'][p['gu']]['name'] if p['gu'] else 'None'),
             'Prey · '+(', '.join(ANIMALS[i].name for i in a.prey) or 'Forager'),
             'Ready groups join automatically. Hunts take 1h plus travel and combat.',
-            'Balanced withdraws at low health. Shield favors defense. Pursuit risks death and Gu loss.'])
+            'Your group withdraws automatically at low health. Check your loadout before leaving.'])
+        from stat_registry import matchup
+        report,cost,readiness=game.gu.readiness()
+        stats=report['stats']
+        target_stats=dict(defense=a.hp*p['rank'] if a.trait=='armored' else 0,evasion=15 if a.trait=='swift' else 5)
+        projection=matchup(stats,target_stats)
+        lines.append(f"{readiness} · Solo at 1 m with active Gu · {projection['hit']:g}% hit · {projection['damage']} damage per hit")
         if d['bounty']==target:
             lines.append(f"Leader bounty · up to {4*p['rank']} stones")
-        for formation in ('Balanced','Shield','Pursuit'):
-            button('Hunt · '+formation,'hunt',formation)
+        button('Hunt · automatic combat','hunt')
     if result:
         lines.insert(0,result+'\n')
     local._local_text(frame,'\n\n'.join(lines),height=8)

@@ -14,18 +14,37 @@ def sort_rarity(tree, column='rarity'):
     tree.rarity_descending = not descending
 
 
+def supply_warning(network,material,spent,meal):
+    name=material['item']
+    held=max(0,network.resource_count(material)-spent)
+    here=network.here()
+    stock=here[1]['market'].goods.get(name,{}).get('amount',0) if here else None
+    local=f'{stock:,}' if stock is not None else 'unknown'
+    interval=meal['interval_hours']
+    from gu_food import stock as food_stock,allocate
+    counts=food_stock(network.game.user_items)
+    counts[name]=held
+    need=meal['amount']*int(720//interval)
+    def shortage(units):
+        return allocate(counts,network.state['portions'],material['category'],material['rank'],
+                        units,network.state['higher_food'])[2]
+    warning=' · No first meal in reserve' if shortage(meal['amount']) else ''
+    if need:warning+=f' · 30 days for this Gu alone requires {need} units'
+    return f"Food after success · {meal['amount']} every {interval:g}h · {held:,} left in pack · local stock {local}{warning}"
+
+
 def panel(game, tab_index=0, selected=None):
     from field_combat import active
     if active(game): return game.show_journal()
     network = game.gu; state = network.state; data = network.data
     network.tick(); game.refresh_stats()
-    parent = game.open_overlay('GU WORMS · REFINE / USE / FEED')
+    parent = game.open_overlay('INVENTORY · CARE & REFINEMENT')
     footer = ttk.Frame(parent); footer.pack(side='bottom',fill='x')
     cost = sum(network.food_resource(network.spec(uid))['value']*network.spec(uid)['feeding']['amount']*
                24/network.spec(uid)['feeding']['interval_hours'] for uid in state['worms'])
-    wrapped(parent,text=f"{len(state['worms'])} living Gu | Base upkeep {cost:.2f} stones/day; local prices vary | Combat strength {network.estimate_power()}").pack(fill='x',pady=3)
+    wrapped(parent,text=f"{len(state['worms'])} living Gu | Base upkeep {cost:.2f} stones/day; local prices vary").pack(fill='x',pady=3)
     settings = ttk.Frame(parent); settings.pack(fill='x')
-    for key,label in (('auto_feed','Feed from inventory'),('auto_buy','Buy missing materials at villages')):
+    for key,label in (('auto_feed','Feed from inventory'),('auto_buy','Auto-buy food'),('higher_food','Allow higher ranks (×5 per rank)')):
         var = tk.BooleanVar(value=state[key])
         ttk.Checkbutton(settings,text=label,variable=var,command=lambda k=key,v=var:state.update({k:v.get()})).pack(side='left',padx=4)
     tier = getattr(game,'gu_rarity_filter','All tiers')
@@ -35,7 +54,7 @@ def panel(game, tab_index=0, selected=None):
         game.gu_rarity_filter = rarity.get(); panel(game,book.index(book.select()),owned.focus())
     rarity.bind('<<ComboboxSelected>>',filter_changed)
     def included(spec): return tier == 'All tiers' or spec['rarity'] == tier
-    wrapped(parent,text='Match food path, rank and rarity. Hungry Gu cannot work. Your first refined Gu is vital.').pack(fill='x',pady=2)
+    wrapped(parent,text='Feed Common materials of the same path. Higher ranks split into food only. Your first refined Gu is vital.').pack(fill='x',pady=2)
     school = state['school']
     if game.academy['status'] == 'Student':
         wrapped(parent,text=('Academy practicals: ' if school['required'] else 'Optional Gu practice for this saved student: ')+', '.join(f'{k}: {"done" if school[k] else "pending"}' for k in ('claimed','refined','fed','used'))+
@@ -52,7 +71,7 @@ def panel(game, tab_index=0, selected=None):
         if result is None:return
         game.gu_notice = result; panel(game,index,uid)
     owned = table(pages[0],('name','rank','rarity','path','will','state','meal'),5)
-    for column,title,width in zip(('name','rank','rarity','path','will','state','meal'),('Gu / instance','Rank','Rarity','Path','Will %','Condition','Next meal'),(175,40,75,95,55,90,70)):
+    for column,title,width in zip(('name','rank','rarity','path','will','state','meal'),('Gu','Rank','Rarity','Path','Will %','Condition','Next meal'),(175,40,75,95,55,90,70)):
         owned.heading(column,text=title,command=lambda c=column:sort_rarity(owned) if c == 'rarity' else sortable(owned,c,c in ('rank','will')))
         owned.column(column,width=width,minwidth=40)
     for uid,worm in state['worms'].items():
@@ -61,7 +80,7 @@ def panel(game, tab_index=0, selected=None):
         condition = 'Vital' if uid == state['vital'] else 'Refined' if worm['refinement'] >= 100 else 'Unrefined'
         if worm['missed_since'] is not None: condition += ' / hungry'
         meal = 'Hungry' if worm['missed_since'] is not None else f"{(worm['next_feed']-network.now)/3600:.1f}h"
-        owned.insert('','end',iid=uid,values=(f"{spec['name']} #{uid}",spec['rank'],spec['rarity'],affinity(spec['id']).removesuffix(' path'),round(worm['refinement'],1),condition,meal))
+        owned.insert('','end',iid=uid,values=(spec['name'],spec['rank'],spec['rarity'],affinity(spec['id']).removesuffix(' path'),round(worm['refinement'],1),condition,meal))
     details = tk.StringVar(value='Select a Gu to inspect its feeding and combat effect.')
     wrapped(pages[0],textvariable=details).pack(fill='x',pady=3)
     def inspect(event=None):
@@ -71,22 +90,32 @@ def panel(game, tab_index=0, selected=None):
         from stat_registry import describe
         text = f"{affinity(spec['id'])} · {spec['rarity']} · {describe(spec['id'],spec['rank'])}\n"
         text += f"Feed: {food['item']}, every {spec['feeding']['interval_hours']:g}h. Consumes {spec['feeding']['amount']} unit per meal; {network.resource_count(food):,} carried. "
-        text += f"Activation: {network.essence_cost(spec):.4g} essence; proficiency {worm['practice']}/100."
+        text += f"Activation: {network.essence_cost(spec):.4g} essence."
         if worm['missed_since'] is not None:
             text += f"\nStarvation in {max(0,(worm['missed_since']+spec['feeding']['grace_hours']*3600-network.now)/3600):.1f}h."
         if worm['rank'] < 5:
             terms = network.upgrade_terms(owned.focus())
-            text += f"\nUpgrade: {terms['amount']} unit(s) of {terms['material']['item']}, {terms['stones']} stones, {terms['essence']:g} essence, {terms['hours']:g}h; {terms['success_percent']}% chance."
-        else: text += '\nRank 5: no ordinary mortal upgrade.'
+            from gu_food import diet
+            recipe=', '.join(f"{network.resource_count(mat)}/{n} {mat['rarity']}" for mat,n in terms['inputs'])
+            text += f"\nUpgrade R{worm['rank']+1} · {recipe}, {terms['stones']} stones, {terms['essence']:g} essence, {terms['hours']:g}h; {terms['success_percent']}% chance."
+            text+='\n'+supply_warning(network,terms['material'],terms['amount'],diet(data['definitions'][spec['id']],worm['rank']+1))
+        else: text += '\nRank 5 · Mortal limit reached.'
         details.set(text)
     owned.bind('<<TreeviewSelect>>',inspect)
     buttons = ttk.Frame(pages[0]); buttons.pack(fill='x',pady=3)
-    for label,call in (('Refine 1h',network.refine),('Feed',network.feed),('Practice / use',network.use),('Ready for combat',network.equip),('Sell',network.sell),('Upgrade rank',network.upgrade)):
+    def missing_input():
+        uid=owned.focus()
+        if uid not in state['worms'] or network.spec(uid)['rank']>=5:return
+        from supply_orders import compare
+        for mat,n in network.upgrade_terms(uid)['inputs']:
+            if network.resource_count(mat)<n:return compare(game,mat['item'])
+        details.set('All upgrade materials are in your pack.')
+    ttk.Button(buttons,text='Find missing input',command=missing_input).pack(side='right')
+    for label,call in (('Refine 1h',network.refine),('Feed',network.feed),('Sell',network.sell),('Upgrade rank',network.upgrade)):
         def command(f=call):
             uid=owned.focus()
             if uid not in state['worms']:return
-            if f.__name__=='equip':act(lambda:f(uid),0,uid)
-            else:act(lambda:game.plan_action('sell_gu' if f.__name__=='sell' else f.__name__,{'uid':uid}),0,uid)
+            act(lambda:game.plan_action('sell_gu' if f.__name__=='sell' else f.__name__,{'uid':uid}),0,uid)
         ttk.Button(buttons,text=label,command=command).pack(side='left',padx=2)
     wrapped(pages[0],text='Upgrade at the academy: failure destroys non-vital Gu; vital Gu survive with backlash. Reach the output rank first.').pack(fill='x',pady=3)
     if selected in state['worms'] and owned.exists(selected):
@@ -119,20 +148,20 @@ def panel(game, tab_index=0, selected=None):
     ttk.Button(controls,text='Claim academy Gu + feeding units',command=lambda:act(lambda:game.plan_action('buy_gu',{'ident':shop.focus(),'academy':True}),0)).pack(side='left',padx=3)
     if game.academy['status'] == 'Student': wrapped(pages[1],text='Academy selection: 80% local specimens, 20% random village stock, subject to available Rank 1 Gu.').pack(fill='x')
     if here: ttk.Button(controls,text='Visit Academy',command=lambda:game.visit_clan_office(here[1],'Clan Academy')).pack(side='left',padx=3)
-    wrapped(pages[2],text='These are the same material stacks used by inventory, markets and production. Feeding matches Gu rank and rarity; upgrading needs one rank higher. No separate Gu food is stored.').pack(fill='x',pady=4)
+    wrapped(pages[2],text='These are the same material stacks used by inventory, markets and production. Feed Common materials of the same path and rank. Higher ranks can split into five portions per step. Upgrades use all three rarities at the next rank.').pack(fill='x',pady=4)
     supplies = table(pages[2],('name','held','price','stock'),7)
     for column,title,width in zip(('name','held','price','stock'),('Path resource / tier','Carried units','Unit stones','Clan units'),(330,90,105,85)):
         supplies.heading(column,text=title,command=lambda c=column:sortable(supplies,c,c in ('held','stock'))); supplies.column(column,width=width)
-    materials = {}
-    for spec in list(data['worms'].values())+[network.spec(uid) for uid in state['worms']]:
-        if not included(spec): continue
-        for rank in (spec['rank'],spec['rank']+1 if spec['rank'] < 5 else spec['rank']):
-            material = resource(spec['path'],rank,spec['rarity']); materials[material['item']] = material
+    from resource_registry import MATERIALS
+    resources=(resource(path,r,rarity) for path,r,rarity in MATERIALS if tier in ('All tiers',rarity))
+    materials={item['item']:item for item in resources}
     for name,material in sorted(materials.items(),key=lambda row:(row[1]['category'],row[1]['rank'],RARITIES.index(row[1]['rarity']))):
         local = here[1]['market'].goods.get(name) if here else None
         price = here[1]['market'].price(name,True,buy_multiplier=buy_multiplier(game,here[0])) if local else '—'
         supplies.insert('','end',iid=name,values=(name,network.resource_count(material),price,local['amount'] if local else 0))
     controls = ttk.Frame(pages[2]); controls.pack(fill='x',pady=4)
+    from supply_orders import compare
+    ttk.Button(controls,text='Find sellers',command=lambda:compare(game,supplies.focus())).pack(side='right')
     for count in (1,10,100):
         ttk.Button(controls,text=f'Buy {count} unit(s)',command=lambda n=count:act(lambda:game.plan_action('buy_resource',{'item':supplies.focus(),'quantity':n,'budget':game.loc_sys.primeval_stones}),2)).pack(side='left',padx=3)
     recipes = table(pages[3],('name','rank','chance','stones'),5)
@@ -152,9 +181,106 @@ def panel(game, tab_index=0, selected=None):
     ttk.Button(pages[3],text='Plan selected fusion',command=lambda:act(lambda:game.plan_action('fusion',{'ident':recipes.focus()}),3)).pack(anchor='w',pady=5)
     if state['history']: wrapped(footer,text='Latest: '+state['history'][-1]['text']).pack(fill='x',pady=3)
     controls = ttk.Frame(footer); controls.pack(fill='x')
+    ttk.Button(controls,text='Back to loadout',command=game.inventory).pack(side='left',padx=3)
     ttk.Button(controls,text='Aperture',command=game.show_aperture).pack(side='left',padx=3)
     ttk.Button(controls,text='Academy',command=game.show_academy).pack(side='left',padx=3)
     if game.academy.get('journey'):
         ttk.Button(controls,text='Journal',command=game.show_journal).pack(side='left',padx=3)
     ttk.Button(controls,text='Schedule',command=game.time_manager).pack(side='left',padx=3)
+    pattern_page(game,book)
+    feeding_page(game,book)
     book.select(tab_index); game.gu_tree = owned; game.gu_tabs = book
+
+def pattern_page(game,book):
+    from gu_catalogue import PATTERNS
+    from economy import GROUPS
+    from stat_registry import describe
+    from simulation_time import time_action
+    from tkinter import messagebox
+    page=ttk.Frame(book,padding=6)
+    book.add(page,text='Academy patterns')
+    wrapped(page,text='Temporary designs · Commission at a Clan Academy. You receive an unrefined Gu. No resale.').pack(fill='x')
+    bar=ttk.Frame(page)
+    bar.pack(fill='x',pady=6)
+    def pick(label,values,width):
+        ttk.Label(bar,text=label).pack(side='left')
+        box=ttk.Combobox(bar,state='readonly',values=values,width=width)
+        box.current(0)
+        box.pack(side='left',padx=5)
+        return box
+    path=pick('Path',GROUPS,16)
+    rank=pick('Rank',tuple(range(1,6)),3)
+    style=pick('Ability',tuple(PATTERNS.values()),16)
+    info=tk.StringVar()
+    for box,index in zip((path,rank,style),getattr(game,'pattern_choices',(0,0,0))):
+        box.current(index)
+    def quote(event=None):
+        game.pattern_choices=path.current(),rank.current(),style.current()
+        ident='pattern_'+path.get().removesuffix(' path').lower().replace(' ','_')+'_'+tuple(PATTERNS)[style.current()]
+        r=int(rank.get())
+        spec=game.gu.data['patterns'][ident]
+        from gu_food import diet
+        cost,food,reason=game.gu.pattern_quote(ident,r)
+        submit.configure(state='disabled' if reason else 'normal')
+        info.set(f"Rank {r} {spec['name']} · {cost:,} stones and 1 unit of {food['item']}\n"
+                 f"{describe(ident,r)}\n{supply_warning(game.gu,food,1,diet(spec,r))}"+('\n'+reason if reason else ''))
+        return ident,r
+    @time_action
+    def order(owner):
+        from field_combat import active
+        if active(owner):return owner.show_journal()
+        ident,r=quote()
+        if messagebox.askyesno('Commission this Gu?',info.get(),parent=page) and page.winfo_exists():
+            game.gu_notice=game.gu.commission(ident,r)
+            panel(game,4)
+    for box in (path,rank,style):box.bind('<<ComboboxSelected>>',quote)
+    submit=ttk.Button(page,text='Commission…',command=lambda:order(game))
+    wrapped(page,textvariable=info).pack(fill='x',pady=6)
+    submit.pack(anchor='w')
+    quote()
+
+def feeding_page(game,book):
+    from opening_story import food_reserves
+    page=ttk.Frame(book,padding=5)
+    book.add(page,text='Feeding')
+    wrapped(page,text='30 days of meals from your pack. Use a reserve order to buy before feeding time. Buy early after harvest before caravans take the stock.').pack(fill='x')
+    controls=ttk.Frame(page)
+    controls.pack(side='bottom',fill='x')
+    keys=('material','users','held','prepared','target','short','time')
+    tree=table(page,keys,6)
+    for key,label,width in zip(keys,('Common food','Gu','Whole','Portions','Need','Short','First gap'),(265,45,65,75,60,60,85)):
+        tree.heading(key,text=label)
+        tree.column(key,width=width,minwidth=38)
+    rows={}
+    def refresh(event=None):
+        rows.clear()
+        tree.delete(*tree.get_children())
+        for row in food_reserves(game,30):
+            name=row['name']
+            rows[name]=row
+            tree.insert('','end',iid=name,values=(name,row['users'],row['held'],row['prepared'],row['target'],
+                        row['missing'],f"{row['days']*24:.0f}h" if row['missing'] else 'Covered'))
+        if rows:
+            name=next(iter(rows))
+            tree.focus(name)
+            tree.selection_set(name)
+        update()
+    def update(event=None):
+        row=rows.get(tree.focus())
+        button.configure(state='normal' if row and row['missing'] else 'disabled',
+                         text=f"Plan purchase · {row['missing']} units" if row and row['missing'] else 'No shortage selected')
+    def purchase():
+        row=rows.get(tree.focus())
+        if row and row['missing']:
+            game.gu_notice=game.plan_action('buy_resource',dict(item=row['name'],quantity=row['missing'],
+                                               budget=game.loc_sys.primeval_stones,buying=True))
+            panel(game,5)
+    from supply_orders import configure,compare
+    ttk.Button(controls,text='Find sellers',command=lambda:compare(game,tree.focus())).pack(side='right')
+    order=game.gu.state.get('reserve')
+    label=f"Reserve {order['days']}d · {order['limit']} stones/month" if order else 'Reserve order'
+    ttk.Button(controls,text=label,command=lambda:configure(game,page)).pack(side='right')
+    button=ttk.Button(controls,command=purchase)
+    button.pack(side='left')
+    tree.bind('<<TreeviewSelect>>',update)
+    page.bind('<Map>',refresh)

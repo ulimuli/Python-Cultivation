@@ -295,6 +295,8 @@ def validate(data, *, checkpoint=None):
             from clans import clan_key
             validate_wild(data['wild'],{clan_key(tuple(t['coord']),e['name'])
                           for t in data['tribes'] for e in t['entries']})
+            from territory import validate as validate_land
+            validate_land(data['wild'],set(data['wild']['districts']),data['economy_seed'],rows,columns)
         if checkpoint: checkpoint()
         return data
     except SaveError: raise
@@ -439,6 +441,9 @@ def restore_world(game, data):
     game.teams.restore(data['teams'])
     game.gu.restore(data['gu'])
     game.wild = copy.deepcopy(data.get('wild'))
+    if game.wild:
+        from territory import sync_exports
+        sync_exports(game)
     if not loc.caravans.world_active:
         loc.caravans.bootstrap()
     for coord,entries in loc.tiles_col.items():

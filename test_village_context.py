@@ -61,6 +61,21 @@ class VillageIntegrationTests(unittest.TestCase):
         self.assertEqual(before,after)
         self.assertEqual(scene.life.population.total,self.tribe['market'].population.total)
 
+    def test_search_register_by_name(self):
+        self.game.show_population(self.tribe)
+        self.game.root.update()
+        browser=self.game.resident_browser
+        wanted=browser.order.page(0,1)[0]
+        def children(widget):
+            for child in widget.winfo_children():
+                yield child
+                yield from children(child)
+        find=next(w for w in children(self.game.overlay) if w.winfo_class()=='TButton' and w.cget('text')=='Find')
+        entry=next(w for w in find.master.winfo_children() if w.winfo_class()=='TEntry')
+        entry.insert(0,wanted['name'])
+        find.invoke()
+        self.assertEqual(browser.tree.focus(),str(wanted['serial']))
+
     def test_registry_locate_opens_the_same_real_resident_on_the_map(self):
         before = self.game.cur_loc,self.local.economy_time
         self.game.show_population(self.tribe); self.game.root.update()

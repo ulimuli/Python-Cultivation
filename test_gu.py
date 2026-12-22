@@ -89,7 +89,7 @@ class GuTests(unittest.TestCase):
 
     def provision(self, uid, amount=1):
         spec = self.gu.spec(uid)
-        return self.material(spec['path'],spec['rank'],spec['rarity'],amount)
+        return self.material(spec['path'],spec['rank'],'Common',amount)
 
     def test_free_academy_choice_is_once_and_refinement_is_not_ownership(self):
         begin(self.game)
@@ -313,7 +313,7 @@ class GuTests(unittest.TestCase):
         self.assertEqual(self.gu.state['worms'][uid]['definition'],'white_jade')
         self.assertEqual(self.gu.state['loadout']['defense'],uid)
         self.assertEqual(self.gu.state['strength'],100)
-        self.assertEqual(self.gu.food_resource(self.gu.spec(uid)),resource('Earth path',2,'Rare'))
+        self.assertEqual(self.gu.food_resource(self.gu.spec(uid)),resource('Earth path',2,'Common'))
         validate(capture(self.game))
 
     def test_four_flavours_fusion_consumes_two_worms_and_next_rank_food_resources(self):
@@ -351,7 +351,9 @@ class GuTests(unittest.TestCase):
         uid = self.worm(vital=True); self.gu.equip(uid)
         self.gu.state['worms'][uid].update(practice=40)
         self.game.rea = 5; sync(self.game)
-        higher = self.material('Light path',2)
+        higher = self.material('Light path',2,amount=10)
+        self.material('Light path',2,'Uncommon',3)
+        self.material('Light path',2,'Rare',1)
         lower = self.material('Light path',1)
         power = self.gu.estimate_power(); coins = self.game.loc_sys.primeval_stones
         with patch('gu.stable_number',return_value=0): result = self.gu.upgrade(uid)
@@ -365,7 +367,8 @@ class GuTests(unittest.TestCase):
         self.assertEqual((worm['rank'],worm['practice']),(2,40))
         self.assertGreater(self.gu.estimate_power(),power)
         self.gu.state['auto_buy'] = False
-        self.game.dtime(12*3600)
+        self.assertEqual(self.gu.spec(uid)['feeding']['interval_hours'],24)
+        self.game.dtime(24*3600)
         self.assertIn('Rank 2 Common Light',self.gu.feed(uid))
         self.material('Light path',2)
         self.assertIn('Fed',self.gu.feed(uid))
@@ -376,7 +379,9 @@ class GuTests(unittest.TestCase):
     def test_failed_upgrades_consume_resources_and_respect_vital_gu(self):
         vital = self.worm(vital=True); second = self.worm()
         self.game.rea = 5; sync(self.game)
-        material = self.material('Light path',2,amount=2)
+        self.material('Light path',2,amount=20)
+        self.material('Light path',2,'Uncommon',6)
+        material = self.material('Light path',2,'Rare',2)
         with patch('gu.stable_number',return_value=99): result = self.gu.upgrade(second)
         self.assertIn('non-vital',result); self.assertNotIn(second,self.gu.state['worms'])
         self.assertEqual(self.gu.resource_count(material),1)

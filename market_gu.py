@@ -200,7 +200,7 @@ def entries(network):
     token = id(network.data['worms']),len(network.data['worms'])
     cached = getattr(network,'_market_entries',None)
     if cached is None or cached[0] != token:
-        rows = tuple((ident,definition,resource(definition['path'],definition['rank'],definition['rarity'])['item'])
+        rows = tuple((ident,definition,resource(definition['path'],definition['rank'])['item'])
                      for ident,definition in network.data['worms'].items())
         network._market_entries = token,rows
     return network._market_entries[1]
@@ -684,7 +684,7 @@ def provision(network, cargo, stock, market, days, capacity):
     for ident, count in stock.items():
         if not count: continue
         definition = network.data['worms'][ident]
-        entry = resource(definition['path'], definition['rank'], definition['rarity'])
+        entry = resource(definition['path'], definition['rank'])
         food = market.goods.get(entry['item'])
         need = count*math.ceil(days*24/definition['feeding']['interval_hours'])
         take = min(max(0, need-cargo.get(entry['item'], 0)), food['amount'] if food else 0,

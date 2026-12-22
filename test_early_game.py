@@ -4,6 +4,7 @@ import gc
 from decimal import Decimal
 from tkinter import ttk
 import unittest
+from unittest.mock import patch
 
 from academy import attend, ceremony, replace_classmates
 from aperture import action
@@ -92,11 +93,12 @@ class EarlyGameTests(unittest.TestCase):
         return uid
 
     def spar(self):
-        self.assertIn('Watch',field.start_spar(self.g))
+        self.assertIn('rounds',field.start_spar(self.g))
+        self.assertFalse(field.active(self.g))
         for _ in range(40):
             if not field.active(self.g): break
             b = field.state(self.g)['battle']
-            choice = 'counter' if b['round']%3 == 1 else 'guard'
+            choice = 'counter' if field.intent(b)=='lunging' else 'guard'
             field.turn(self.g,choice)
         self.assertTrue(field.state(self.g)['sparred'])
 
@@ -113,14 +115,16 @@ class EarlyGameTests(unittest.TestCase):
 
     def arrive_at_site(self):
         self.walk('site')
-        self.assertIn('Watch',self.g.missions.complete())
+        # Pause inside the resolver to exercise interruption and recovery paths.
+        with patch.object(field,'resolve',return_value='Pending'):
+            self.assertEqual('Pending',self.g.missions.complete())
         self.assertTrue(field.active(self.g))
 
     def win_patrol(self):
         for _ in range(40):
             if not field.active(self.g): break
             battle = field.state(self.g)['battle']
-            field.turn(self.g,'counter' if battle['round']%3 == 1 else 'guard')
+            field.turn(self.g,'counter' if field.intent(battle)=='lunging' else 'guard')
         self.assertTrue(self.g.missions.active['work_done'])
 
     def test_complete_opening_roundtrip_pays_once_and_unlocks_student_service(self):
@@ -304,18 +308,23 @@ class EarlyGameTests(unittest.TestCase):
         self.assertIn('final academy spar',attend(self.g,'team'))
         self.spar()
         self.assertIn('Graduated',attend(self.g,'team'))
+        import opening_ui,opening_story
+        if opening_story.state(self.g):
+            opening_story.perform(self.g,'ambition','independence')
+            opening_story.perform(self.g,'ambition','cultivation')
+            self.assertEqual(opening_story.state(self.g)['ambition'],'cultivation')
+            view=opening_ui.panel(self.g)
+            self.assertEqual(view.book.tab(1,'text'),'History')
+            self.assertFalse(any('360 / 360' in label.cget('text') for label in view.labels))
         validate(capture(self.g))
 
     def test_planned_patrol_waits_for_combat_then_returns_and_reports(self):
         mission=self.ready_for_patrol();g=self.g
         g.plan_action('mission',{'ident':mission['id']})
+        purse=g.loc_sys.primeval_stones
         g.dtime(DAY)
-        self.assertTrue(field.active(g));self.assertTrue(g.daily_schedule['orders'])
-        self.assertEqual(tuple(mission['local_site']),tuple(g.missions.required_site()))
-        self.win_patrol();purse=g.loc_sys.primeval_stones
-        g.player_planner.decision()
-        self.assertGreater(g.loc_sys.ttt,0)
-        g.dtime(g.loc_sys.trv_r_time)
+        self.assertFalse(field.active(g))
+        self.assertEqual(field.state(g)['battle']['status'],'won')
         self.assertIsNone(g.missions.active);self.assertFalse(g.daily_schedule['orders'])
         self.assertEqual(g.loc_sys.primeval_stones,purse+2)
 

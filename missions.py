@@ -9,6 +9,26 @@ from cultivation import rank_of
 from player_schedule import action_time
 
 
+def share_of(total, size):
+    return (total+size-1)//size
+
+
+def personal_reward(game, offer):
+    party = game.teams.player
+    size = 1+len(party['members']) if party and party['clan']==offer['clan'] else 1
+    member = game.clans['member']==offer['clan']
+    return share_of(offer['reward'],size), share_of(offer['merit'],size) if member else 0, size
+
+
+def posting_groups(offers):
+    """Collapse interchangeable postings only. Keep the actual IDs available for claims."""
+    groups = {}
+    for offer in offers:
+        key = tuple((k,repr(v)) for k,v in sorted(offer.items()) if k not in ('id','token'))
+        groups.setdefault(key,[]).append(offer)
+    return list(groups.values())
+
+
 class ClanMissions:
     def __init__(self, game):
         self.game = game
@@ -242,17 +262,17 @@ class ClanMissions:
             else: self.game.gu.state['markets'][mission['clan']]['wild'][mission['gu_definition']] += 1
         if success:
             size = len(mission.get('team',[]))+1
-            share = (mission['escrow']+size-1)//size
+            share = share_of(mission['escrow'],size)
             self.game.loc_sys.primeval_stones += share
             market.population.household_stones += mission['escrow']-share
             if mission['kind'] == 'escort' and mission.get('team'):
                 # settle_escort transfers the whole reserved wage before closing.
-                own = (mission['reward']+size-1)//size
+                own = share_of(mission['reward'],size)
                 self.game.loc_sys.primeval_stones -= mission['reward']-own
                 market.population.household_stones += mission['reward']-own
             entry['relation'] = min(100, entry['relation']+3)
             if self.game.clans['member'] == mission['clan']:
-                merit = (mission['merit']+size-1)//size
+                merit = share_of(mission['merit'],size)
                 entry['merit'] += merit
                 entry['contribution'] += merit
             if mission.get('team'):
@@ -261,8 +281,8 @@ class ClanMissions:
                 for serial in mission['team']:
                     person = market.population.resident(serial)
                     if person: entry['people'][person['id']] = min(100,entry['people'].get(person['id'],0)+2)
-                earned_stones = (mission['reward']+size-1)//size
-                earned_merit = (mission['merit']+size-1)//size if self.game.clans['member'] == mission['clan'] else 0
+                earned_stones = share_of(mission['reward'],size)
+                earned_merit = share_of(mission['merit'],size) if self.game.clans['member'] == mission['clan'] else 0
                 reason += f' Reward figures are the group total; your share is {earned_stones} stones and {earned_merit} contribution/merit.'
             # Succession never receives somebody else's personal favor.
             host = market.population.resident(int(mission['issuer'].rsplit('/', 1)[1]))

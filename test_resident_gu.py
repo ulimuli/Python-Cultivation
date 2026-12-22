@@ -38,7 +38,7 @@ class ResidentEconomyTests(unittest.TestCase):
             for worm in p['gu']:
                 self.assertLessEqual(worm['rank'],c.rank)
                 self.assertEqual(worm['amount'],1)
-                self.assertIn(f'Rank {worm["rank"]} {worm["rarity"]}',worm['food'])
+                self.assertIn(f'Rank {worm["rank"]} Common',worm['food'])
             self.assertEqual(p,m.population.resident(c.first))
         before = m.population.resident(0)['gu']
         m.bind_population(VillagePopulation.from_state(m.population.to_state(),m.population.identity),
@@ -96,12 +96,12 @@ class ResidentEconomyTests(unittest.TestCase):
         self.assertEqual(record['stock']['local_light_1'],0)
         self.assertEqual(money(m.coins+m.population.household_stones),wealth)
 
-    def test_rank_and_rarity_changes_resource_demand(self):
+    def test_rank_changes_food_demand_without_spending_rare_stock(self):
         m = self.market()
         needed = m.resident_gu.demand(14)
         self.assertGreater(needed[resource('Light path',1)['item']],0)
         self.assertGreater(needed[resource('Light path',2)['item']],0)
-        self.assertGreater(needed[resource('Light path',2,'Rare')['item']],0)
+        self.assertNotIn(resource('Light path',2,'Rare')['item'],needed)
         c = next(c for c in m.population.cohorts if c.job == 'Gu guard' and c.rank == 1)
         before = m.population.resident(c.first)['gu']
         m.population.change_resident(c.first,job='Resource keeper',rank=2)

@@ -51,8 +51,7 @@ on-site work. Gu feeding and starvation retain their exact deadlines throughout.
 
 Local mission orders visit the issuing hall, accept a funded contract, walk to
 its actual site inside the same world tile, work there and return to report.
-Only the hall releases the reserved reward. Encounters pause for player combat
-decisions; the surviving order resumes afterward. Escort orders join the actual
+Only the hall releases the reserved reward. Encounters resolve automatically. Successful patrols continue to the report. Escort orders join the actual
 funded caravan and settle its existing wage at the destination. Standalone
 visits pause on arrival when no further orders follow.
 

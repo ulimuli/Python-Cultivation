@@ -403,7 +403,7 @@ class SimulationTime:
                 break
             if hungry and stop_for_gu and getattr(getattr(game,'display_settings',None),'pause_on_gu',True):
                 self.last_stop_reason = 'Gu needs feeding'
-                game.output.insert('end','Time advance stopped: '+', '.join(hungry)+' needs feeding. Open Gu worms to obtain food or change upkeep settings.\n')
+                game.output.insert('end','Time advance stopped: '+', '.join(hungry)+' needs feeding. Open Inventory and choose Care & refinement.\n')
                 break
         self._gu_tick(trade_here)
         opening_tick(game)

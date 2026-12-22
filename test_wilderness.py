@@ -127,7 +127,7 @@ class LocationTests(unittest.TestCase):
         d['bounty']='A002'
         show(self.local,'A002')
         before=d['packs']['A002']['count']
-        next(b for b in buttons(self.local.acf) if b.cget('text').endswith('Balanced')).invoke()
+        next(b for b in buttons(self.local.acf) if b.cget('text').endswith('automatic combat')).invoke()
         self.assertEqual(d['packs']['A002']['count'],before-1)
         self.assertIsNone(d['bounty'])
         self.assertLess(g.gu.energy(),60)

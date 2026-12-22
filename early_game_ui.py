@@ -15,7 +15,7 @@ def objective(game):
     if value is None:
         return 'Choose your next assignment', 'Visit the mission hall or continue cultivation.', 'missions'
     if field.active(game):
-        return 'Resolve the encounter', 'Read the opponent’s movement; fight or withdraw.', 'battle'
+        return 'Resolve the encounter', 'Combat resolves automatically.', 'battle'
     mission = game.missions.active
     if mission and mission.get('student_patrol'):
         return ('Report your patrol' if mission['work_done'] else 'Investigate the wolf trail',
@@ -42,11 +42,11 @@ def objective(game):
         for flag,title,detail,action in (
             ('claimed','Choose your first Gu','Visit the academy Gu room. Compare combat effect and food costs.','gu'),
             ('refined','Refine your Gu','Subdue its will. Rest between attempts when essence runs low.','refine'),
-            ('fed','Feed your Gu','Use one matching path, rank and rarity material from the reserved starter food.','feed'),
+            ('fed','Feed your Gu','Use the matching Rank 1 Common material from your starter supplies.','feed'),
             ('used','Practice your Gu','Activate its effect once to learn the essence cost.','use')):
             if not gu[flag]: return title,detail,action
         if not value['sparred']:
-            return 'Pass a supervised spar','Fight at the academy. Watch for lunges and preserve essence.','spar'
+            return 'Pass a supervised spar','Fight at the academy. Prepare your Gu and recover essence first.','spar'
         return 'Complete the handling assessment','Tell the instructor how to keep your guard and balance.','academy'
     if index == 5:
         return 'Learn clan contribution','Contribution is spendable; lifetime merit records your service.','academy'
@@ -252,25 +252,4 @@ def _choices(game,parent):
 
 def _battle(game,parent,battle):
     from gameplay_ui import wrapped
-    movement = field.TELEGRAPHS[battle['round'] % 3]
-    art = ('    o          o\n   /|\\   vs   /|\\\n   / \\        / \\' if battle['mode'] == 'spar' else
-           '  YOU + FOUR CLASSMATES      WOLF TRAIL\n       o o o o o             /\\__/\\\n       /|/|/|/|/|           ( o  o )\n       / / / / /            /    \\')
-    text = tk.Text(parent,height=5,font=('Courier New',11),bg='#17201b',fg='#d9ddc8',relief='flat')
-    text.pack(fill='x',pady=8); text.insert('1.0',art); text.configure(state='disabled')
-    wrapped(parent,text=f"{battle['enemy']} · Enemy health {battle['enemy_hp']}/{battle['enemy_max']}\n"
-                        f"You: {battle['hp']}/100 · Opponent is {movement}.").pack(fill='x',pady=5)
-    hint = {'circling':'Guard conserves health; a strike puts pressure on the opponent.',
-            'lunging':'A committed lunge gives your counter an opening.',
-            'recovering':'This is a chance to activate your readied Gu.'}[movement]
-    wrapped(parent,text=hint).pack(fill='x',pady=3)
-    log = tk.Text(parent,height=6,wrap='word',bg='#17201b',fg='#d9ddc8',relief='flat')
-    log.pack(fill='both',expand=True,pady=5)
-    log.insert('1.0','\n'.join(battle['log']) or 'The encounter begins. Your first action will advance the clock.')
-    log.configure(state='disabled')
-    controls = ttk.Frame(parent); controls.pack(fill='x',pady=8)
-    for index,(label,choice) in enumerate((('Strike','strike'),('Guard','guard'),('Counter lunge','counter'),
-                                         ('Use readied Gu','gu'),('Retreat','retreat'),('Scout approach','scout'))):
-        button = ttk.Button(controls,text=label,command=lambda c=choice:_notice(game,lambda:field.turn(game,c)))
-        button.grid(row=index//3,column=index%3,sticky='ew',padx=3,pady=3)
-        if choice == 'scout' and (battle['round'] or battle['scouted']): button.configure(state='disabled')
-    for index in range(3): controls.columnconfigure(index,weight=1)
+    wrapped(parent,text='Combat resolves automatically.').pack(fill='x')

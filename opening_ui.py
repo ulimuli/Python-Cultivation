@@ -8,29 +8,29 @@ from simulation_schedule import DAY,HOUR
 
 HEADINGS={
  'ambition':('PROLOGUE','A life of your own','Your talent is fixed. Decide what you want to make of it.'),
- 'awakening':('CHAPTER 5','Across the flower bank','The ceremony reveals your aptitude. Your choices determine what follows.'),
- 'inspection':('CHAPTER 7','Look inward','Understand your primeval sea before you commit its essence.'),
- 'claim':('CHAPTERS 7–9','Choose your first Gu','Power, essence cost and a reliable food supply all matter. Your first refined Gu becomes vital.'),
- 'refinement':('CHAPTERS 10–19','A contest of wills','Other students are working too. Recover naturally, spend stones for speed, or seek backing.'),
- 'report':('CHAPTERS 20–21','Make your result known','Walk back to the academy. A completed refinement is only useful to the competition when you report it.'),
- 'practice':('CHAPTER 22','Learn to use what you own','Practice consumes your actual essence. Recover before entering the courtyard.'),
- 'feeding':('CHAPTER 23','Power has an appetite','Feed one real material to your Gu at the academy. Then plan where the next meals will come from.'),
- 'spar':('CHAPTER 24','Keep your feet beneath you','Watch the opponent, conserve essence and choose your moment. Retreat is allowed.'),
- 'nurture':('CHAPTERS 25–26','Build a day you can sustain','Record your practicals, learn to nurture the membrane and give rest a place in your routine.'),
- 'pressure':('CHAPTERS 27–28','A demand at the gate','A classmate wants a share of your allowance. Your money, time and standing are all at stake.'),
- 'middle':('CHAPTER 50','A stronger primeval sea','Report your actual breakthrough. The first middle-stage result competes for thirty stones.'),
- 'field':('ACADEMY FIELDWORK','Put your lessons to use','Prepare living companions, travel to a real site and return to the issuing hall for payment.'),
+ 'awakening':('ACADEMY','Across the flower bank','The ceremony reveals your aptitude. Your choices determine what follows.'),
+ 'inspection':('ACADEMY','Look inward','Understand your primeval sea before you commit its essence.'),
+ 'claim':('ACADEMY','Choose your first Gu','Power, essence cost and a reliable food supply all matter. Your first refined Gu becomes vital.'),
+ 'refinement':('ACADEMY','A contest of wills','Other students are working too. Recover naturally, spend stones for speed, or seek backing.'),
+ 'report':('ACADEMY','Make your result known','Walk back to the academy. A completed refinement is only useful to the competition when you report it.'),
+ 'practice':('ACADEMY','Learn to use what you own','Practice consumes essence. Recover before entering the courtyard.'),
+ 'feeding':('ACADEMY','Power has an appetite','Feed one unit of food to your Gu at the academy. Then plan where the next meals will come from.'),
+ 'spar':('ACADEMY','Keep your feet beneath you','Watch the opponent, conserve essence and choose your moment. Retreat is allowed.'),
+ 'nurture':('ACADEMY','Build a day you can sustain','Record your practicals, learn to nurture the membrane and give rest a place in your routine.'),
+ 'pressure':('ACADEMY','A demand at the gate','A classmate wants a share of your allowance. Your money, time and standing are all at stake.'),
+ 'middle':('ACADEMY','A stronger primeval sea','Report your breakthrough. The first middle-stage result competes for thirty stones.'),
+ 'field':('ACADEMY FIELDWORK','Put your lessons to use','Prepare living companions, travel to the site and return to the issuing hall for payment.'),
  'funding':('YOUR FIRST MONTH','Choose your means of support','Clan backing accelerates the present and creates an obligation. Independence leaves the risk with you.'),
- 'market':('CHAPTERS 23 / 39','Read the village economy','Check what is really available before you commit to a second Gu or spend your cultivation reserve.'),
- 'debt':('A PROMISE COMES DUE','Settle your sponsorship','Repay at the treasury before the deadline, or accept the loss of trust and carry the debt.'),
+ 'market':('ACADEMY','Read the village economy','Check what is really available before you commit to a second Gu or spend your cultivation reserve.'),
+ 'debt':('A PROMISE COMES DUE','Settle your sponsorship','Repay at the Clan Hall before the deadline, or accept the loss of trust and carry the debt.'),
  'breakthrough':('CULTIVATION','The membrane is ready','Make the breakthrough before assigning more nurture time.'),
- 'examination':('CHAPTERS 82–88','The end of the first year','Pass the final spar and report to the instructor. Your next life is clan service.'),
+ 'examination':('ACADEMY','The end of the first year','Pass the final spar and report to the instructor. Your next life is clan service.'),
  'livelihood':('THE ACADEMY YEAR','Prepare, act, return, improve','Choose a goal for this week. Keep your Gu fed, develop your group and invest what you earn.'),
- 'replacement':('A SETBACK','Find your footing again','Your first grant was finite. Seek a real replacement through village trade or local discovery.'),
- 'service':('CHAPTER 88','Beyond the classroom','Your classmates and decisions carry into clan service. The world continues around you.'),
+ 'replacement':('A SETBACK','Find your footing again','Your first grant was finite. Seek a replacement through village trade or local discovery.'),
+ 'service':('YOUR OWN PATH','Life after the academy','Choose a direction or follow an opportunity. You can change your ambition at any time.'),
  'recover':('RECOVERY','Bring everyone home','Recover before another expedition. Injured companions cannot work or accompany you.'),
- 'mission':('ACTIVE ASSIGNMENT','Finish what you accepted','Your Schedule handles the physical trip. Encounters remain your decisions.'),
- 'battle':('THE COURTYARD','Read the opponent','Each exchange uses the shared clock. Choose deliberately.'),
+ 'mission':('ACTIVE ASSIGNMENT','Finish what you accepted','Your Schedule handles the physical trip. Combat resolves automatically.'),
+ 'battle':('THE COURTYARD','Automatic encounter','Equipment, health and essence determine combat performance.'),
  'group':('YOUR COMPANIONS','Re-form the study group','Ask the academy instructor for four living, prepared classmates before another expedition.'),
 }
 
@@ -108,7 +108,8 @@ def courtyard(game):
 
 
 def panel(game,academy=False):
-    parent=game.open_overlay('AWAKENING · YOUR FIRST YEAR' if academy else 'JOURNAL · YOUR FIRST YEAR',scroll=True)
+    title='PERSONAL JOURNAL' if game.academy['status']=='Graduated' else 'AWAKENING · YOUR FIRST YEAR' if academy else 'JOURNAL · YOUR FIRST YEAR'
+    parent=game.open_overlay(title,scroll=True)
     game.overlay._scroll_body.horizontal=False
     game.opening_view=OpeningView(game,parent)
     return game.opening_view
@@ -122,10 +123,10 @@ class OpeningView:
         self.header(parent)
         self.book=ttk.Notebook(parent,height=380);self.book.pack(fill='both',expand=True,pady=(10,0))
         from ui_layout import ScrollPane
-        pages=[ScrollPane(self.book,horizontal=False) for _ in range(3)]
-        for page,title in zip(pages,('Your next step','Class & obligations','Chapter trail')):self.book.add(page,text=title)
+        pages=[ScrollPane(self.book,horizontal=False) for _ in range(2)]
+        for page,title in zip(pages,('Your next step','History' if game.academy['status']=='Graduated' else 'Class & obligations')):self.book.add(page,text=title)
         self.pages=pages
-        self.journey(pages[0].content);self.classroom(pages[1].content);self.chapters(pages[2].content)
+        self.journey(pages[0].content);self.classroom(pages[1].content)
         footer=ttk.Frame(game.overlay);footer.pack(side='bottom',fill='x',pady=(5,0),before=game.overlay._scroll_body)
         for label,call in (('Location',game.loc),('Schedule',game.time_manager),('Aperture',game.show_aperture),('Gu',game.show_gu)):
             ttk.Button(footer,text=label,command=call).pack(side='left',padx=(0,4))
@@ -153,7 +154,8 @@ class OpeningView:
                   '  ·  '+a['status'],small=True)
         stats=ttk.Frame(parent);stats.pack(fill='x',pady=4)
         elapsed=max(0,int((g.loc_sys.economy_time-a['enrolled'])//DAY))
-        for col,(name,value) in enumerate((('ACADEMY DAY',f'{min(360,elapsed+1)} / 360'),('PRIMEVAL STONES',f'{g.loc_sys.primeval_stones:g}'),
+        day=('DAYS SINCE GRADUATION',str(max(0,(g.loc_sys.economy_time-a['graduated'])//DAY))) if a['status']=='Graduated' else ('ACADEMY DAY',f'{min(360,elapsed+1)} / 360')
+        for col,(name,value) in enumerate((day,('PRIMEVAL STONES',f'{g.loc_sys.primeval_stones:,.2f}'),
                                           ('USABLE ESSENCE',f'{g.gu.energy():.1f}'),('HEALTH',f'{self.health()}/100'))):
             stats.columnconfigure(col,weight=1,uniform='opening')
             box=ttk.Frame(stats,padding=(5,7));box.grid(row=0,column=col,sticky='nsew')
@@ -183,6 +185,14 @@ class OpeningView:
                     ('independence','Build independence','Secure food and income before seeking greater risks.'),
                     ('influence','Earn clan influence','Build relationships and turn service into opportunity.')):
                 self.text(box,description,small=True);self.button(box,title,lambda k=key:choice(g,'ambition',k))
+        elif stage=='service':
+            self.button(box,'Find paid work and expeditions',g.show_missions,True)
+            self.button(box,'Check arriving merchants and escorts',g.show_caravans)
+            self.button(box,'Manage your companions',g.show_teams)
+            self.weekly_goal(parent)
+            goals=self.card(parent,'CHANGE AMBITION')
+            for key,label in story.AMBITIONS.items():
+                if key!=s['ambition']:self.button(goals,label,lambda k=key:choice(g,'ambition',k))
         elif stage=='awakening':
             scenes=('Under the clan pavilion, the candidates wait for the elder.',
                     'A shallow underground river separates you from the flower bank.',
@@ -219,6 +229,7 @@ class OpeningView:
                 from field_combat import start_spar
                 if g.time_busy():return
                 g.academy_notice=start_spar(g);panel(g)
+            self.text(box,'Automatic combat · '+g.gu.readiness()[2],small=True)
             self.button(box,'Begin the supervised spar',spar,True)
             self.button(box,'Visit the academy courtyard',lambda:plan(g,'visit',place='Clan Academy',checkpoint=False))
             self.button(box,'Recover essence before the bout',lambda:plan(g,'rest',{'seconds':HOUR}))
@@ -303,7 +314,7 @@ class OpeningView:
         def claim():
             if tree.focus():plan(g,'buy_gu',{'ident':tree.focus(),'academy':True},label='Choose your academy Gu')
         self.button(parent,'Choose the selected academy Gu',claim,True)
-        if not choices:self.text(parent,'The grant needs a healthy specimen from actual village stock. Inspect the Gu room for supply problems.',small=True)
+        if not choices:self.text(parent,'The village has no suitable Gu for your grant. Check the Gu room for incoming stock.',small=True)
 
     def battle(self,parent,battle):
         g=self.game
@@ -311,40 +322,32 @@ class OpeningView:
         self.text(parent,battle['enemy'])
         self.text(parent,f'You {battle["hp"]}/100  ·  Opponent {battle["enemy_hp"]}/{battle["enemy_max"]}',small=True)
         ttk.Progressbar(parent,maximum=battle['enemy_max'],value=battle['enemy_hp']).pack(fill='x',pady=5)
-        movement=field.TELEGRAPHS[battle['round']%3]
-        self.text(parent,'Opponent: '+movement+'. '+{'circling':'Keep your balance.',
-            'lunging':'A committed attack gives your counter an opening.','recovering':'Consider your readied Gu.'}[movement],small=True)
-        controls=ttk.Frame(parent);controls.pack(fill='x');controls.columnconfigure(0,weight=1);controls.columnconfigure(1,weight=1)
-        def act(kind):
-            if g.time_busy():return
-            g.academy_notice=field.turn(g,kind);panel(g)
-        for i,(name,kind) in enumerate((('Strike','strike'),('Guard','guard'),('Counter lunge','counter'),
-                                       ('Use readied Gu','gu'),('Scout approach','scout'),('Withdraw','retreat'))):
-            button=ttk.Button(controls,text=name,command=lambda k=kind:act(k));button.grid(row=i//2,column=i%2,sticky='ew',padx=2,pady=3)
-            if kind=='scout' and (battle['round'] or battle['scouted']):button.state(['disabled'])
-        for line in battle['log'][-3:]:self.text(parent,line,small=True)
+        self.text(parent,'Combat resolves automatically from your equipment, health and essence.',small=True)
 
     def supplies(self,parent):
-        g=self.game;food=story.food_plan(g)
-        if not food:return
-        box=self.card(parent,'YOUR NEXT SEVEN DAYS')
-        self.text(box,f'{food["held"]:,} feeding materials · about {food["days"]:.1f} days of meals',small=True)
-        self.text(box,food['name'],small=True)
-        if food['missing']:
-            self.button(box,f'Buy {food["missing"]:,} units from the real market',lambda:plan(g,'buy_resource',
-                dict(item=food['name'],quantity=food['missing'],buying=True,budget=g.loc_sys.primeval_stones),label='Rebuild the Gu food reserve'))
-        else:self.text(box,'A seven-day reserve is covered. Extra Gu will add their own upkeep.',small=True)
+        g=self.game
+        reserves=story.food_reserves(g)
+        if not reserves:return
+        box=self.card(parent,'FOOD · NEXT SEVEN DAYS')
+        for food in reserves:
+            self.text(box,f"{food['name']} · {food['users']} Gu · {food['held']} whole + {food['prepared']} prepared · {food['target']} needed",small=True)
+            if food['missing']:
+                self.text(box,f"First shortage in {food['days']*24:.1f} hours without purchases.")
+                self.button(box,f"Buy {food['missing']:,} at the village market",lambda f=food:plan(g,'buy_resource',
+                    dict(item=f['name'],quantity=f['missing'],buying=True,budget=g.loc_sys.primeval_stones),label='Rebuild the Gu food reserve'))
+            else:self.text(box,'Enough in inventory for the week.',small=True)
 
     def weekly_goal(self,parent):
         g=self.game;s=story.state(g);box=self.card(parent,'YOUR CHOSEN GOAL')
         if s['ambition']=='cultivation':
-            self.text(box,'Reach middle stage, then make your Gu handling reliable.')
+            self.text(box,'Develop your aperture and prepare for the next stage.' if g.rea<20 else 'Rank 5 peak · Maintain your Gu and secure long-term supplies.')
             self.text(box,f'Membrane {g.cue:.1f}/{g.acr} · Cultivation step {g.rea}',small=True)
-            self.button(box,'Plan four hours of nurture',lambda:plan(g,'cultivate',{'seconds':4*HOUR}))
+            if g.cue>=g.acr and g.rea<20:self.button(box,'Attempt breakthrough',lambda:plan(g,'breakthrough'))
+            elif g.rea<20:self.button(box,'Plan four hours of nurture',lambda:plan(g,'cultivate',{'seconds':4*HOUR}))
             uid,worm=story.focused_gu(g)
-            if worm:self.button(box,f'Practice your Gu · proficiency {worm["practice"]}/100',lambda:plan(g,'use',{'uid':uid}))
+            if worm:self.button(box,'Practice your Gu',lambda:plan(g,'use',{'uid':uid}))
         elif s['ambition']=='independence':
-            food=story.food_plan(g)
+            food=story.food_plan(g,14)
             self.text(box,'Build a reserve without leaving debts behind.')
             self.text(box,f'Stones {g.loc_sys.primeval_stones:g}/10 · Debt {s["debt"]} · Food reserve {food["days"]:.1f}/14 days' if food else 'Secure a living Gu before planning its supplies.',small=True)
             self.button(box,'Apply for workshop employment',lambda:plan(g,'hire',label='Apply for monthly-paid workshop work'))
@@ -362,6 +365,16 @@ class OpeningView:
 
     def classroom(self,parent):
         g=self.game;s=story.state(g);tribe=story.home(g);pop=tribe['market'].population
+        if g.academy['status']=='Graduated':
+            box=self.card(parent,'ACADEMY RECORD')
+            self.text(box,s['office'] or 'Graduate')
+            for label,key in (('First refinement','first'),('Middle stage','middle')):
+                result=s[key]
+                self.text(box,label+' · '+('You won' if result['winner']=='player' else 'Another student won' if result['winner'] else 'No winner'))
+            self.text(box,'Look up former classmates in the village register.',small=True)
+            history=self.card(parent,'RECENT EVENTS')
+            for row in reversed(s['history']):self.text(history,row['text'],small=True)
+            return
         box=self.card(parent,'YOUR CLASS CONTENDERS')
         self.text(box,'These are living students from your own clan. Their aptitude and family backing affect the dated assessment competition.',small=True)
         for rival in s['rivals']:
@@ -388,16 +401,6 @@ class OpeningView:
         if s['pressure_outcome']:self.text(office,s['pressure_outcome'],small=True)
         box=self.card(parent,'RECENT CONSEQUENCES')
         for row in s['history'][-5:]:self.text(box,row['text'],small=True)
-
-    def chapters(self,parent):
-        self.text(parent,'The novel provides the order of the lessons; your character provides the life. Personal advantages and crimes from Fang Yuan’s biography are not forced onto you.',small=True)
-        tree=ttk.Treeview(parent,columns=('chapter','title'),show='headings',height=10)
-        tree.heading('chapter',text='Novel chapter');tree.column('chapter',width=95,minwidth=80,stretch=False)
-        tree.heading('title',text='Your academy journey');tree.column('title',width=330,minwidth=100)
-        for index,(chapter,key,title,body) in enumerate(story.CHAPTERS):tree.insert('','end',iid=str(index),values=(chapter,title))
-        tree.pack(fill='x',pady=8);detail=self.text(parent,'Select a chapter to see the gameplay connection.')
-        tree.bind('<<TreeviewSelect>>',lambda event:detail.configure(text=story.CHAPTERS[int(tree.focus())][3]) if tree.focus() else None)
-        self.text(parent,'Sponsorship terms, formal contender dates and the supervised study-circle patrol are game adaptations. Feeding retains your chosen path/rank/rarity resource rules.',small=True)
 
     def resize(self,event=None):
         for label in self.labels:

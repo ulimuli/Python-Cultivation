@@ -19,7 +19,7 @@ except ImportError:
 PATH_VALUES = {'Metal path': 5, 'Wood path': 3, 'Water path': 4, 'Fire path': 4,
                'Earth path': 4, 'Wind path': 4, 'Lightning path': 4, 'Ice and snow path': 4,
                'Strength path': 4, 'Soul path': 4, 'Blood path': 4, 'Poison path': 4,
-               'Sound path': 4, 'Light path': 4, 'Dark path': 4, 'Food path': 2}
+               'Sound path': 4, 'Light path': 4, 'Dark path': 4, 'Food path': 2, 'Wisdom path': 4}
 GROUPS = tuple(PATH_VALUES)
 LEGACY_GROUPS = {'Herbs': 'Wood path', 'Minerals': 'Metal path',
                  'Beast materials': 'Strength path', 'Provisions': 'Food path'}
@@ -190,6 +190,7 @@ class TribeMarket(PrimevalWallet):
         self.coins = self.treasury_limit // 2
         self.goods = {}
         for group in GROUPS:
+            if group=='Wisdom path' and group!=specialty:continue  # must import from a natural source
             for tier in range(rank + 1):
                 entry = resource(group, tier)
                 low, high = ((10, 20) if group != specialty else (40, 60)) if tier == 0 else ((6, 12) if tier == 1 else (2, 5) if tier == 2 else (0, 2))
@@ -552,7 +553,7 @@ class TribeMarket(PrimevalWallet):
     def accept_inventory(self, inventory):
         """Offer unfamiliar imports without creating pages of empty resource rows."""
         for item in inventory:
-            if item.get('amount', 0) <= 0 or not 0 <= item.get('rank', -1) <= max(3,self.rank):
+            if item.get('amount', 0) <= 0 or not 0 <= item.get('rank', -1) <= 5:
                 continue
             try:
                 entry = resource(item['category'], item['rank'], item['rarity'])

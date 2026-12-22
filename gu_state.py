@@ -11,6 +11,20 @@ def validate_gu(data):
     def integer(value,lo=0,hi=10**30):
         assert type(value) is int and lo <= value <= hi
     assert state['version'] == 4
+    from economy import GROUPS,resource
+    assert type(state['higher_food']) is bool and isinstance(state['portions'],dict)
+    if 'reserve' in state:
+        order=state['reserve']
+        integer(order['days'],1,90)
+        integer(order['limit'],1,10**12)
+        integer(order['floor'],0,10**12)
+        number(order.get('spent',0))
+        for key in ('checked','month'):integer(order.get(key,0))
+    if state['portions']:
+        allowed={resource(path,r)['item'] for path in GROUPS for r in range(1,5)}
+        for name,n in state['portions'].items():
+            assert name in allowed
+            integer(n,1,4)
     integer(state['last_time'],now,now); integer(state['next_id']); integer(state['attempts'])
     for key in ('auto_feed','auto_buy','vital_chosen'): assert type(state[key]) is bool
     number(state['strength'],0,100); integer(state['strain_until'])
@@ -30,11 +44,11 @@ def validate_gu(data):
     for uid,worm in state['worms'].items():
         assert uid.isascii() and uid.isdecimal() and str(int(uid)) == uid
         integer(int(uid),0,state['next_id']-1)
-        if worm['definition'] not in definitions['worms']:
+        if worm['definition'] not in definitions['definitions']:
             from saves import SaveError
             raise SaveError(f"Gu definition '{worm['definition']}' is missing from gu_catalogue.json. Restore its ID before loading this save.")
         number(worm['refinement'],0,100); integer(worm['last_refined'],0,now)
-        integer(worm['rank'],definitions['worms'][worm['definition']]['rank'],5)
+        integer(worm['rank'],definitions['definitions'][worm['definition']]['rank'],5)
         integer(worm['last_fed'],0,now); integer(worm['next_feed'],worm['last_fed']+1)
         integer(worm['uses']); integer(worm['practice'],0,100)
         if worm['missed_since'] is not None:
@@ -53,7 +67,7 @@ def validate_gu(data):
         w = state['worms'][uid]
         ident = w['definition']
         assert w['refinement']==100 and ident not in chosen
-        assert role in (definitions['worms'][ident]['slot'],'extra:'+uid)
+        assert role in (definitions['definitions'][ident]['slot'],'extra:'+uid)
         p = profile(ident,w['rank'])
         assert p.activation!='outside'
         focuses += int(bool(p.capacity_bonus))
@@ -100,9 +114,8 @@ def validate_gu(data):
     for key in ('required','claimed','refined','fed','used'): assert type(school[key]) is bool
     integer(school['next_allowance']); integer(school['allowance_paid'])
     from economy import GROUPS
-    from economy import RARITIES
-    allowed_food = {f'Rank 1 {rarity} {path} materials' for path in GROUPS for rarity in RARITIES}
-    assert isinstance(school['starter_food'],dict) and len(school['starter_food']) <= 48
+    allowed_food = {f'Rank 1 Common {path} materials' for path in GROUPS}
+    assert isinstance(school['starter_food'],dict) and len(school['starter_food']) <= len(GROUPS)
     for name,count in school['starter_food'].items():
         assert name in allowed_food; integer(count,0,10000)
     assert isinstance(school['choices'],dict) and sum(school['choices'].values()) <= 10

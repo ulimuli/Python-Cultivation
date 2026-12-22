@@ -6,7 +6,7 @@ from cultivation import rank_of
 from naming import stable_number
 from wilderness import SITES, add_item, king_rank, log, reduce_pack
 
-POINTS = ((273,230),(-320,-196),(159,-224),(-210,315))
+POINTS = ((273,230),(-320,-196))
 
 
 health = field.health
@@ -20,6 +20,8 @@ def hunt(game,key,d,ident,formation):
     foe = max(1,a.hp*rank**2-p['wound'])
     pursuit = formation=='Pursuit'
     lines = [formation+(' · five-person group' if team else ' · solo')]
+    support,cover=field.party_support(game,key,game.teams.player['members']) if team else (0,0)
+    if team:lines.append(f'Companions · +{support} attack within 8 m · +{cover} defense')
     bleed = 0
     engine = game.gu
     seed = f"{key}/{ident}/{p['leader']}/{field.now(game)}"
@@ -37,12 +39,8 @@ def hunt(game,key,d,ident,formation):
     for turn in range(1,13):
         plan = preview(game,group,distance=distance)
         stats = plan['stats']
-        progress += stats['tempo']
-        strikes = int(progress)
-        progress -= strikes
-        if turn==1 and encounter=='ambush':
-            strikes += 1
-        cost = plan['upkeep']+strikes*plan['strike']+(stats['upfront'] if turn==1 else 0)
+        from stat_registry import round_terms
+        strikes,progress,cost=round_terms(plan,progress,turn==1,int(turn==1 and encounter=='ambush'))
         if not engine.spend(cost):
             lines.append('Insufficient essence. All sustained effects end. Switching to body attacks.')
             group = []
@@ -74,10 +72,10 @@ def hunt(game,key,d,ident,formation):
             threat *= 1.6
         if distance:
             threat *= .5
-        defense = stats['defense']+(25 if formation=='Shield' else 0)+(12 if team else 0)
+        defense = stats['defense']+(25 if formation=='Shield' else 0)+cover
         if a.habitat=='River' and not team:
             defense = max(0,defense-8)
-        power = stats['attack']+(48 if team and distance<=8 else 0)
+        power = stats['attack']+(support if distance<=8 else 0)
         if formation=='Shield':
             power *= .75
         if pursuit:

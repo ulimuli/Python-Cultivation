@@ -3,13 +3,13 @@ import random
 from functools import lru_cache
 from economy import GROUPS, RARITIES, production_schedule, LEGACY_GROUPS
 
-MODES = ('Terrain', 'Production', 'Resource rank', 'Rarity', 'Tribes', 'Routes', 'Danger', 'Regions')
-SYMBOLS = dict(zip(GROUPS, 'MWAFEVLISOBPNGDT'))
+MODES = ('Terrain', 'Production', 'Resource rank', 'Rarity', 'Tribes', 'Routes', 'Danger', 'Regions', 'Land ceiling')
+SYMBOLS = dict(zip(GROUPS, 'MWAFEVLISOBPNGDTY'))
 COLORS = {'0': '#83a970', '1': '#488362', '2': '#d6b76d', '3': '#adb5ad',
           '*': '#ffdf75', '#': '#88938c', '.': '#3e5145',
           'H': '#8cd67a', 'M': '#9fbbef', 'B': '#e59a76', 'P': '#e1cf7c',
           'C': '#bccbbb', 'U': '#67bfd4', 'R': '#da95df'}
-COLORS.update(dict(zip(SYMBOLS.values(), ('#bdced8','#8cd67a','#63bde0','#ef996e','#c3a57b','#91d9b2','#ddd377','#a5dbeb','#e4b488','#bf9ed6','#eb8585','#a8bb6e','#d2aad0','#ece0a6','#a6a6c8','#d4c285'))))
+COLORS.update(dict(zip(SYMBOLS.values(), ('#bdced8','#8cd67a','#63bde0','#ef996e','#c3a57b','#91d9b2','#ddd377','#a5dbeb','#e4b488','#bf9ed6','#eb8585','#a8bb6e','#d2aad0','#ece0a6','#a6a6c8','#d4c285','#d2b0ff'))))
 COLORS.update({'5': '#8cecff', '6': '#c9b689', '7': '#d49b75', '8': '#ece0a6',
                '=': '#c9b689', '^': '#d49b75', '+': '#ece0a6', '~': '#8cecff',
                'd': '#e4bd78', 's': '#e2f3ff', 'o': '#59b8d3', 'a': '#85c88c'})
@@ -98,6 +98,7 @@ class WorldEconomy:
             weights[path] *= multiplier
         # Staple crops are produced by farmers independently of cultivation.
         weights['Food path'] *= .002
+        weights['Wisdom path']=weights['Soul path']*.5
         return weights
 
     def _staple_sites(self):
@@ -207,12 +208,12 @@ class WorldEconomy:
                 # Guarantee producers of basic imports, then cover the other
                 # paths in a sufficiently large world. Recipes remain local.
                 essentials = ('Wood path', 'Metal path', 'Earth path', 'Water path', 'Fire path')
-                paths = essentials + tuple(g for g in GROUPS if g not in essentials)
+                paths = essentials + tuple(g for g in GROUPS if g not in essentials and g!='Wisdom path')
                 index = self.settlement_indices.get(coord, len(paths))
                 if index < len(paths):
                     groups = [paths[index]]
             while len(groups) < count:
-                candidates = [g for g in GROUPS if g not in groups]
+                candidates = [g for g in GROUPS if g not in groups and g!='Wisdom path']
                 weights = [8 if g in GROUPS[:5] else 1 if g in ('Blood path', 'Soul path', 'Food path') else 3 for g in candidates]
                 groups.append(rng.choices(candidates, weights=weights)[0])
         specs = []
@@ -234,6 +235,16 @@ class WorldEconomy:
         # Rivers remain landmarks even when filtering producers.
         if terrain == '5':
             return '~'
+        if mode == 'Land ceiling':
+            if self.generation<5 and terrain!='2':return '#' if terrain=='3' else '.'
+            from territory import terrain_path,potential,inside
+            if self.geography and not inside(self.geography,coord):return '.'
+            town=terrain=='2' or coord in getattr(self,'settlement_indices',{})
+            if group!='All goods':
+                if town:
+                    if not any(row[0]==group for row in self.specs(coord,'2')):return '.'
+                elif terrain_path(self.seed,coord,original_terrain)!=group:return '.'
+            return '3' if town else str(potential(self.seed,coord))
         if mode == 'Regions':
             if self.generation >= 5 and self.geography:
                 return REGION_SYMBOLS[self.geography.region(coord)['major_region']]
@@ -284,12 +295,13 @@ def legend(mode):
         'Terrain': '0 plains | 1 forest | 2 village | 3 mountains | 5 river | d desert | s snow | o sea | a oasis',
         'Production': ' | '.join(f'{symbol} {path.removesuffix(" path")}' for path, symbol in SYMBOLS.items()),
         'Resource rank': '1-3 resource rank',
+        'Land ceiling': '1–5 natural limit · filter by path · click a tile for ownership · zoom in for exact tiles',
         'Rarity': 'C common | U uncommon | R rare',
         'Tribes': 'Number of producing clans',
         'Routes': 'V village | ~ water | mountains and water: 50% travel speed',
         'Danger': 'L lower | M moderate | H higher terrain danger | ~ river',
         'Regions': 'n Northern Plains | s Southern Border | w Western Desert | e Eastern Sea | c Central Continent | V village in overview',
     }
-    suffix = '' if mode in ('Terrain', 'Regions') else (' | # mountain | . wilderness' if mode in ('Routes', 'Danger')
+    suffix = '' if mode in ('Terrain', 'Regions','Land ceiling') else (' | # mountain | . wilderness' if mode in ('Routes', 'Danger')
               else ' | # mountain | ~ river | . no producer')
     return descriptions[mode] + ' | C/N/S/E/W regional walls | @ market city | > caravan | * you' + suffix
